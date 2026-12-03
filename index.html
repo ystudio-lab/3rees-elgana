@@ -3951,7 +3951,7 @@ const m1seed = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let x = Math.imul(
 // plaza centre so the new road is again "forward" (distance d = -z stays continuous), the camera / Sayed yaw ease through the corner, and the old road
 // stays behind as the cross street. J1/J3 are forks (left alley / straight / right alley); J2/J4 are T-junctions on the alley routes (forced turn back
 // to the main direction) or plain crossings on the straight route.
-const M1N = { on: !/[?&]net=off\b/.test(location.search), ready: false, all: [], extra: [], legSecs: [], statics: [], plazas: [], cur: null, ji: 0, win: false, intent: 0, snap: null, pre: [], turns: 0, last: 0, hintEl: null, hintT: 0, yawT: 0, yaw0: 0, dirty: false };
+const M1N = { on: !/[?&]net=off\b/.test(location.search), ready: false, all: [], extra: [], legSecs: [], statics: [], plazas: [], cur: null, ji: 0, win: false, intent: 0, snap: null, pre: [], turns: 0, last: 0, hintEl: null, hintT: 0, yawT: 0, yaw0: 0, yawOff: 0, dirty: false };
 const NET_J = [[215, 'fork'], [305, 'merge'], [425, 'fork'], [515, 'merge']];       // plaza centres (path metres); a plaza spans c ± 15
 const NET_CLEAR = 32, NET_WIN = 30;                                                 // rows are cleared from c-32; turn input is read from c-30
 const _qy = new THREE.Quaternion(), _nv = new THREE.Vector3(), _nUp = new THREE.Vector3(0, 1, 0);
@@ -4036,7 +4036,7 @@ function m01Turn(dir) {
   const mv = (o) => { const rx = o.position.x, rz = o.position.z - jz; o.position.x = rx * co + rz * si; o.position.z = jz + (-rx * si + rz * co); o.quaternion.premultiply(_qy); };
   for (const s of M1N.all) mv(s); for (const p of M1N.plazas) mv(p.g); for (const o of active) mv(o); for (const o of pickups) mv(o);
   for (const v of [camera.position, lookCurrent]) { const rx = v.x, rz = v.z - jz; v.x = rx * co + rz * si; v.z = jz + (-rx * si + rz * co); }
-  player.position.x = 0; state.lane = 1; sayed.rotation.y = phi; M1N.yawT = 0.45; M1N.yaw0 = phi;
+  player.position.x = 0; state.lane = 1; sayed.rotation.y = Math.PI + phi; M1N.yawT = 0.45; M1N.yaw0 = phi; M1N.yawOff = phi;
   for (const o of M1N.all) o.updateMatrixWorld(true);
   const ranked = M1N.all.map((s) => ({ s, d: s.localToWorld(_nv.set(0, 0, -ENV.len / 2)).distanceTo(new THREE.Vector3(0, 0, jz)) })).sort((a, b) => a.d - b.d);
   M1N.statics = ranked.slice(0, 3).map((r) => r.s); for (const s of M1N.statics) { s.userData.asph.visible = true; s.visible = true; }
@@ -4051,7 +4051,7 @@ function m01Turn(dir) {
 function m01NetHint(show, ar, en) { const el = M1N.hintEl; if (!el) return; if (show) { el.textContent = sl(ar, en); el.classList.add('show'); } else el.classList.remove('show'); }
 function m01NetTick(dt) {
   if (!M1N.on || !M1N.ready) return;
-  if (M1N.yawT > 0) { M1N.yawT -= dt; const u = Math.max(0, M1N.yawT / 0.45); sayed.rotation.y = M1N.yaw0 * u * u * (3 - 2 * u); } else if (sayed.rotation.y !== 0) sayed.rotation.y = 0;
+  if (M1N.yawT > 0) { M1N.yawT -= dt; const u = Math.max(0, M1N.yawT / 0.45); M1N.yawOff = M1N.yaw0 * u * u * (3 - 2 * u); } else M1N.yawOff = 0;   // turn easing is an OFFSET on the run yaw (PI = facing -Z); never write sayed.rotation.y here
   const P = M1N.cur; if (!P) return; const D = -player.position.z;
   if (!P.shown && D >= P.c - 48) { P.shown = true; }
   if (!M1N.win && D >= P.c - NET_WIN) { M1N.win = true; M1N.intent = 0; state.lane = 1;
@@ -5505,6 +5505,7 @@ function updateSayed(t, dt) {
   const targetYaw = INTRO.on ? INTRO.yaw : showcase ? (ui.mode === 'chars' ? Math.sin(t * 0.7) * 0.45 : Math.sin(t * 0.5) * 0.35) + heroDrag.yaw : ui.mode === 'levels' ? Math.PI : facingCamera ? 0 : Math.PI;   // runs away from the camera (-Z)
   if (heroPose > 0) heroPose -= dt;
   sayed.rotation.y += (targetYaw - sayed.rotation.y) * (1 - Math.exp(-dt * 8));
+  if (STAGE.n === 1 && M1N.on && M1N.yawT > 0 && !facingCamera && !showcase) sayed.rotation.y = Math.PI + M1N.yawOff;   // M01 alley turn: ease from the old heading to the new one
   sayed.scale.y = 1 / player.scale.y;                                 // cancel the hitbox squash during slides
   if (GM.on && GM.sayedK !== 1) sayed.scale.set(GM.sayedK, sayed.scale.y * GM.sayedK, GM.sayedK);
   const lean = GM.on ? 0 : (player.position.x - laneX(state.lane)) * 0.12;         // lean into lane changes
