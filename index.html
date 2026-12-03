@@ -19,12 +19,14 @@
   }
   /* PWA: portrait tablets/phones may be wider than 9:16 (up to 3:4) so they are not letterboxed; landscape keeps the 9:16 column. */
   @media (orientation: portrait) { #stage { width: min(100vw, calc(100vh * 3 / 4)); width: min(100vw, calc(100dvh * 3 / 4)); } }
+  /* XPLAT: landscape (phones, tablets, desktop) uses the full window; the 3D view widens and UI panels stay in a centred column. */
+  @media (orientation: landscape) { #stage { width: 100vw; left: 0; transform: none; } }
   html, body { background: #14100c radial-gradient(ellipse at 50% 40%, #2a1d12 0%, #14100c 70%); overscroll-behavior: none; }
   /* PWA: phones held sideways get a rotate prompt (the HUD is authored for portrait); desktops/tablets never see it. */
   #rotateMsg { position: fixed; inset: 0; z-index: 99999; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; text-align: center; background: #14100c; color: #ffd36a; font: 700 18px/1.5 system-ui, sans-serif; padding: 20px; }
   #rotateMsg .ri { font-size: 44px; display: inline-block; animation: rotHint 2.4s ease-in-out infinite; }
   @keyframes rotHint { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
-  @media (orientation: landscape) and (pointer: coarse) and (max-height: 520px) { #rotateMsg { display: flex; } }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 520px) { #rotateMsg { display: none; } }
   #stage canvas { display: block; width: 100%; height: 100%; }
   #vignette { position: absolute; inset: 0; pointer-events: none; z-index: 0; background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 58%, rgba(40,16,0,.34) 100%); }
   /* ---- M5 UI. Palette follows the scene: warm sand, Cairo red, gold, deep brown. ---- */
@@ -1126,6 +1128,38 @@
   #radioToggle, .radio-pill, #lobbyRadio, .radio-btn { background: rgba(10,8,6,.5) !important; border: 0 !important; box-shadow: none !important; color: var(--v2-ink) !important; }
   .wm-sheet .btn.ghost, .mission-card .btn.ghost { background: var(--v2-gold); color: #1f1206; }
   .wm-tag, .wm-sheet .tag { background: transparent !important; color: var(--v2-gold); }
+
+  /* ===== XPLAT: landscape layout (phone/tablet/desktop). HUD panels stay in a centred column; the lobby becomes a side column. ===== */
+  @media (orientation: landscape) {
+    #progress, #bossBar { left: 50%; right: auto; transform: translateX(-50%); width: min(560px, 56vw); box-sizing: border-box; }
+    #bossBar { top: calc(var(--top) + 118px); }
+    #speaker, #speaker.top { left: max(10px, calc(50% - 280px)); right: max(10px, calc(50% - 280px)) !important; }
+    #combat.show ~ #speaker { right: max(10px, calc(50% - 280px)) !important; }
+    #speaker.top { top: calc(var(--top, 12px) + 150px); }
+    #toast { top: calc(var(--top) + 130px); }
+    #menu { align-items: flex-start; }
+    #menu .topbar { align-self: stretch; }
+    #menu .logo, #menu .menu-bottom { width: min(340px, 42vw); max-width: none; align-self: flex-start; }
+    #menu .brand-mark img { width: min(36vw, 230px); }
+    #menu .menu-bottom { margin-top: auto; }
+    .screen { overflow-y: auto; overflow-x: hidden; }
+  }
+  @media (orientation: landscape) {
+    #afHud { left: 50%; right: auto; width: min(640px, 72vw); transform: translateX(-50%); top: calc(var(--top) + 54px); }
+    body.af-on #progress, body.af-on #caneChip { display: none; }
+    #afCombo { top: calc(var(--top) + 96px); } #afNote { top: calc(var(--top) + 124px); }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    :root { --top: max(8px, env(safe-area-inset-top)); --bottom: max(8px, env(safe-area-inset-bottom)); }
+    #score { font-size: 16px; } #pauseBtn, #hudMuteBtn { height: 44px; } #pauseBtn { width: 44px; }
+    #progress { top: calc(var(--top) + 48px); padding: 4px 10px 6px; } #bossBar { top: calc(var(--top) + 90px); } #caneChip { top: calc(var(--top) + 50px); }
+    #banner { top: 34%; font-size: 20px !important; padding: 8px 16px; } #warn { top: 46%; font-size: 17px; }
+    #speaker { bottom: calc(var(--bottom) + 6px); transform-origin: bottom center; } #speaker.top { top: calc(var(--top, 12px) + 96px); }
+    #menu .logo { margin-top: 0; } #menu .brand-mark img { width: min(30vw, 180px); } #menu .logo::before { display: none; }
+    #menuCar, #menu .car-head .link { display: none; } #menu .mission-card { padding: 4px 8px; } #menu .mission-card img { width: 40px; height: 40px; }
+    .btn.play { min-height: 46px !important; font-size: 19px !important; } .btn.ghost { min-height: 38px !important; }
+    .screen { padding-top: calc(var(--top) + 6px); padding-bottom: calc(var(--bottom) + 6px); gap: 8px; }
+  }
 </style>
 <script>
 /* Embedded copy of characters/cast.js (master copy) so this page works on its own. */
@@ -7014,7 +7048,7 @@ function resize() {
 }
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 try { if (window.visualViewport) window.visualViewport.addEventListener('resize', resize); } catch {}
-try { window.matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 520px)').addEventListener('change', (e) => { if (e.matches && typeof pauseGame === 'function') pauseGame(); }); } catch {}
+
 // PWA: versioned offline cache (sw.js). A new build installs in the background and is applied only from the menu, never mid-run.
 const PWA = { reg: null, controlled: false, applied: 0 };
 try { if (navigator.serviceWorker && /^https?:$/.test(location.protocol)) {   // reading navigator.serviceWorker THROWS inside a sandboxed frame
