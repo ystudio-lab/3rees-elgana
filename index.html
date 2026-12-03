@@ -1201,6 +1201,10 @@
     #menu .brand-mark img { width: min(24vw, 150px); } #menu { gap: 4px; }
   }
   #menu .hero-chip { background: none; border: 0; box-shadow: none; padding: 0; }
+  #riveHud { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); width: min(640px, 94%); aspect-ratio: 640 / 130; z-index: 28; pointer-events: none; display: none; }
+  body.rive-on #afHud { visibility: hidden; }
+  body.rive-on #afCombo { display: none; }
+  @media (orientation: landscape) { #riveHud { width: min(640px, 72vw); top: calc(var(--top) + 46px); } body.rive-on #afNote { top: calc(var(--top) + 176px); } }
 </style>
 <script>
 /* Embedded copy of characters/cast.js (master copy) so this page works on its own. */
@@ -5172,8 +5176,66 @@ function afPoseJ(ch, pose, T, dt, kind) {                                       
   const k = 1 - Math.exp(-dt * 24); for (const [j, [x, y, z]] of Object.entries(tg)) { const r = J[j].rotation; r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; }
   J.hips.position.y += (base.hipY + hipDY - J.hips.position.y) * k; if (ud.saeed) ud.saeed.sync();
 }
+// ===== RIVE HUD EXPERIMENT — M01 arena fight only, opt-in via ?rive=on (null otherwise: zero cost, no network) =====
+// The game logic is untouched: this only READS AF (hp / poise / combo / state) once per frame and mirrors it into a Rive state machine.
+// Contract for the designer: docs/RIVE_HUD_CONTRACT.md. Official runtime: @rive-app/canvas (pinned) loaded lazily ONLY if a valid .riv is found.
+// No .riv yet → a clearly-labelled canvas PLACEHOLDER draws the same data. The old DOM HUD (#afHud) stays as the fallback (hidden only while this HUD is mounted).
+const RIVE_HUD = !/[?&]rive=on\b/.test(location.search) ? null : (() => {
+  const P = new URLSearchParams(location.search), RT = 'https://cdn.jsdelivr.net' + '/npm/@rive-app/canvas@2.57.1/';
+  const CFG = { src: P.get('riv') || 'assets/rive/m01_fight_hud.riv', sm: 'FightHUD', nums: ['sayedHp', 'bogaHp', 'bogaPoise', 'round', 'roundMax', 'combo'], trig: ['hit', 'counter', 'block', 'dodge', 'perfectDodge', 'hurt'] };
+  const S = { mode: 'idle', note: 'starting', cv: null, cx: null, rv: null, inp: {}, prev: null, fl: {}, vals: { sayedHp: 100, bogaHp: 100, bogaPoise: 0, round: 1, roundMax: 2, combo: 0 }, log: [], tried: false, runtime: 'not-loaded' };
+  const ev = (k) => { S.fl[k] = performance.now(); S.log.push(k); if (S.log.length > 40) S.log.shift(); if (S.mode === 'rive' && S.inp[k]) try { S.inp[k].fire(); } catch (e) {} };
+  function mount() {
+    if (S.cv) return; const host = document.getElementById('afHud').parentNode, cv = document.createElement('canvas'); cv.id = 'riveHud'; host.appendChild(cv); S.cv = cv; S.cx = cv.getContext('2d');
+  }
+  function fit() { const cv = S.cv, d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; if (S.rv) try { S.rv.resizeDrawingSurfaceToCanvas(); } catch (e) {} } }
+  function fallback(note) { S.mode = 'placeholder'; S.note = note; if (S.rv) { try { S.rv.cleanup(); } catch (e) {} S.rv = null; } S.inp = {}; }
+  async function load() {
+    S.tried = true; S.mode = 'loading';
+    let buf = null; try { const r = await fetch(CFG.src, { cache: 'no-cache' }); if (r.ok) { const b = await r.arrayBuffer(); if (new TextDecoder().decode(b.slice(0, 4)) === 'RIVE') buf = b; } } catch (e) {}
+    if (!buf) return fallback('no .riv at ' + CFG.src);
+    try {
+      if (!window.rive) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = RT + 'rive.js'; s.onload = ok; s.onerror = () => no(new Error('runtime blocked/offline')); document.head.appendChild(s); });
+      window.rive.RuntimeLoader.setWasmUrl(RT + 'rive.wasm'); S.runtime = 'canvas@2.57.1';
+      S.rv = new window.rive.Rive({ buffer: buf, canvas: S.cv, stateMachines: CFG.sm, autoplay: true, onLoad: () => {
+        const ins = S.rv.stateMachineInputs(CFG.sm) || [], by = {}; for (const i of ins) by[i.name] = i;
+        const miss = [...CFG.nums, ...CFG.trig].filter((n) => !by[n]); if (miss.length) return fallback('.riv loaded but state machine "' + CFG.sm + '" misses: ' + miss.join(','));
+        S.inp = by; S.mode = 'rive'; S.note = 'rive runtime'; try { S.rv.resizeDrawingSurfaceToCanvas(); } catch (e) {}
+      }, onLoadError: () => fallback('.riv invalid, or state machine "' + CFG.sm + '" not found') });
+    } catch (e) { fallback(String(e.message || e)); }
+  }
+  function drawPlaceholder() {
+    const cx = S.cx, cv = S.cv, k = cv.width / 640, v = S.vals, now = performance.now(), on = (n) => now - (S.fl[n] || -9e9) < 380; cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, 640, 130);
+    const rr = (x, y, w, h, r) => { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, r) : cx.rect(x, y, w, h); };
+    const bar = (x, y, w, f, c1, c2, rtl) => { rr(x, y, w, 20, 10); cx.fillStyle = 'rgba(0,0,0,.62)'; cx.fill(); const fw = Math.max(0, w * f); if (fw > 1) { rr(rtl ? x + w - fw : x, y, fw, 20, 10); const g = cx.createLinearGradient(0, y, 0, y + 20); g.addColorStop(0, c1); g.addColorStop(1, c2); cx.fillStyle = g; cx.fill(); } rr(x, y, w, 20, 10); cx.strokeStyle = 'rgba(255,255,255,.75)'; cx.lineWidth = 2; cx.stroke(); };
+    cx.font = '800 13px system-ui,Tahoma,sans-serif'; cx.fillStyle = '#fff3d0'; cx.shadowColor = '#000'; cx.shadowBlur = 3; cx.textBaseline = 'alphabetic';
+    cx.textAlign = 'left'; cx.fillText(sl('سيد', 'Sayed'), 10, 16); cx.textAlign = 'right'; cx.fillText(sl('بوعجة', "Bo'ga"), 630, 16); cx.shadowBlur = 0;
+    bar(8, 22, 262, v.sayedHp / 100, '#8ff09c', '#2fa84a', false); bar(370, 22, 262, v.bogaHp / 100, '#ff9a7a', '#d8382a', true);
+    rr(370, 46, 262, 6, 3); cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fill(); if (v.bogaPoise > 1) { rr(632 - 262 * v.bogaPoise / 100, 46, 262 * v.bogaPoise / 100, 6, 3); cx.fillStyle = '#ffc94a'; cx.fill(); }
+    rr(280, 14, 80, 40, 12); cx.fillStyle = 'rgba(20,12,8,.75)'; cx.fill(); cx.strokeStyle = 'rgba(255,214,140,.7)'; cx.lineWidth = 2; cx.stroke();
+    cx.textAlign = 'center'; cx.fillStyle = '#ffd877'; cx.font = '800 10px system-ui'; cx.fillText(sl('الجولة', 'ROUND'), 320, 28); cx.fillStyle = '#fff'; cx.font = '900 20px system-ui'; cx.fillText(v.round + '/' + v.roundMax, 320, 48);
+    const pill = (x, lab, hot, col) => { rr(x, 64, 92, 26, 13); cx.fillStyle = hot ? col : 'rgba(0,0,0,.45)'; cx.fill(); cx.strokeStyle = hot ? '#fff' : 'rgba(255,255,255,.3)'; cx.lineWidth = 2; cx.stroke(); cx.fillStyle = hot ? '#1b1208' : 'rgba(255,255,255,.7)'; cx.font = '800 12px system-ui,Tahoma'; cx.textAlign = 'center'; cx.fillText(lab, x + 46, 82); };
+    pill(214, on('counter') ? sl('ضربة مضادة!', 'COUNTER!') : sl('ضرب', 'HIT'), on('hit') || on('counter'), '#ffd877'); pill(274, sl('صد', 'BLOCK'), on('block'), '#7fc4ff'); pill(334, on('perfectDodge') ? sl('مثالية!', 'PERFECT!') : sl('مراوغة', 'DODGE'), on('dodge') || on('perfectDodge'), '#8ff09c');
+    if (v.combo >= 2) { cx.fillStyle = '#ffd877'; cx.font = '900 16px system-ui'; cx.textAlign = 'left'; cx.fillText('x' + v.combo, 436, 83); }
+    if (on('hurt')) { cx.fillStyle = '#ff6a5a'; cx.font = '800 12px system-ui'; cx.textAlign = 'right'; cx.fillText(sl('اتضرب!', 'OUCH'), 204, 82); }
+    cx.fillStyle = 'rgba(255,190,70,.95)'; cx.font = '700 10px system-ui,Tahoma'; cx.textAlign = 'center'; cx.fillText('RIVE PLACEHOLDER · ' + S.note + ' · not the final Rive art', 320, 112);
+  }
+  return {
+    tick(A) {
+      if (!A.on) return hide(); mount(); if (!S.tried) load(); const p = A.p, b = A.b, pv = S.prev;
+      S.vals = { sayedHp: Math.max(0, p.hp / p.max * 100), bogaHp: Math.max(0, b.hp / b.max * 100), bogaPoise: Math.min(100, b.poise / 50 * 100), round: b.hp < b.max * 0.5 ? 2 : 1, roundMax: 2, combo: A.combo | 0 };
+      if (pv) { if (b.hp < pv.bhp - 0.01) { ev('hit'); if (A.counters > pv.counters) ev('counter'); } if (p.hp < pv.php - 0.01) ev(p.st === 'hurt' ? 'hurt' : 'block'); if (p.st === 'dodge' && pv.st !== 'dodge') ev('dodge'); if (A.perf > pv.perf) ev('perfectDodge'); }
+      S.prev = { bhp: b.hp, php: p.hp, st: p.st, perf: A.perf, counters: A.counters };
+      const shown = S.mode === 'rive' || S.mode === 'placeholder'; document.body.classList.toggle('rive-on', shown); S.cv.style.display = shown ? 'block' : 'none'; if (!shown) return; fit();
+      if (S.mode === 'rive') for (const n of CFG.nums) try { S.inp[n].value = S.vals[n]; } catch (e) {} else drawPlaceholder();
+    },
+    hide, info: () => ({ inputs: Object.fromEntries(Object.entries(S.inp).map(([k, v]) => [k, v.value])), mode: S.mode, note: S.note, runtime: S.runtime, vals: S.vals, events: S.log.slice(), src: CFG.src }),
+  };
+  function hide() { document.body.classList.remove('rive-on'); if (S.cv) S.cv.style.display = 'none'; S.prev = null; }
+})();
 function afHud() {
   const p = AF.p, b = AF.b; document.getElementById('afHpP').style.width = Math.max(0, p.hp / p.max * 100) + '%'; document.getElementById('afHpB').style.width = Math.max(0, b.hp / b.max * 100) + '%'; document.getElementById('afPoise').style.width = Math.min(100, b.poise / 50 * 100) + '%';
+  RIVE_HUD && RIVE_HUD.tick(AF);
   mh.bossFill.style.width = Math.max(0, b.hp / b.max * 100) + '%';
   const bt = document.getElementById('afBtns'); bt.classList.toggle('cd', p.cdD > 0); bt.querySelector('.dodge').classList.toggle('cd', p.cdD > 0); bt.querySelector('.block').classList.toggle('on', AF.blkHeld);
 }
@@ -5211,6 +5273,7 @@ function afCam(dt, snap) {
   lookCurrent.lerp(lookTarget, k); camera.lookAt(lookCurrent); sun.position.set(player.position.x + SUNOFF.x, SUNOFF.y, z0 + 6); sun.target.position.copy(player.position);
 }
 function afReset() {
+  RIVE_HUD && RIVE_HUD.hide();
   AF.on = false; AF.vic = false; AF.used = false; AF.ph = ''; AF.fin = null; AF.landed = 0; AF.keys.clear(); AF.blkHeld = false; AF.stick.x = AF.stick.y = 0; document.body.classList.remove('af-on');
   if (AF.built) { if (SF.clue) SF.clue.visible = false; afDecals(0); for (const q of AF.projs) q.m.parent && q.m.parent.remove(q.m); AF.projs = []; afNoteHide(); const c = document.getElementById('afCombo'); c && c.classList.remove('show'); }
   sayed.rotation.set(0, 0, 0); bossModel.rotation.set(0, 0, 0); bossModel.rotation.order = 'XYZ'; sayed.rotation.order = 'XYZ'; stars.visible = false;
@@ -9260,7 +9323,7 @@ async function beginMissionFlow() {
 }
 bootFlow();
 
-window.__fx = PFX; window.__arees = { AF, afPress, afDodge, afMoveVec, M1N, NET_J, m01Turn, m01Intent, SF, FORK, sfAct, sfInput, PWA, BOA, CHR, getBoss: () => bossModel, getBoga: () => bogaBossModel, M1, M1_CH, M1P, M1_PCT, M1_SCH, OBSTACLE, hitBoxO, hitBox, m01Sp, m01Row, startSlam, m01Next, m01Reset, m01Eval, m01Tint, m01Roof, m01Alley, track, takeHit, heroModels, S02, loadS02, s02Apply, CINE, cineStart, cineFinish, CINE_SCENES, winStory, missionCard, STORY, WM_LOC, wmState, wmCur, show, view, WM, wmRender, wmFocus, saveSel, levelByN, ctlInput, ctlLast, PWR, showSpeaker, J, CTL, SEL, startMission, goMenu, input, FLOW, beginMissionFlow, openCharSelect, INTRO, startIntro, finishIntro, GM, gmReset, stepGM, stepGame, updateCamera, active, VEH, E30, setEnvStyle, envSections, TESTING, STAGE, STAGE_CAST, castReport, CMAP, cmapFocus, applyStageTheme, heroDrag, angOn, setRadioOpen, setRadioSrc, ANG, playNow, TEXKIT, SM, OBSTACLE, ENV, showResults, setMissionState, boss, MS, GLB, loadSayedGLB, glbBuild, PERF, IS_MOBILE, RADIO, RADIO_FILES, radioTracks, audioLevel: () => { const A = AUDIO; if (!A.analyser) return 0; const d = new Float32Array(A.analyser.fftSize); A.analyser.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, scene, camera, player, renderer, state, input, active, pickups, collecting, bursts, spawn, mission, MISSION, restart, TRACK, ui, score, get sayed() { return sayed; }, heroModels, rideModels, SEL, view, LEVELS, CHARS, RIDES, go, show, nav, THUMB, heroBubble, VOICE_FILES, SONGS, npcs, sayedMode, npcMode, npcCelebrate, clock, get flinch() { return sayedFlinch; }, envSections, AUDIO, SETTINGS, SFX, MS, setMissionState, progress, PWR, POWER, activatePower, boss, BOSS_CFG, M01, DEBUG, warp, bossModel, hankash, runSpeed, tele, VOICE, VOICE_CLIPS, playVoice, stopVoice, unlockAudio, ITEMS, CRATES, TTS, breakCrate, rollCrate, debris, startMission, endRun, audioSelfCheck, CBT, throwTool, raiseGuard, SPEECH, speak, stopAllSpeech, applyAudioNow: () => applyAudio() };
+window.__fx = PFX; window.__arees = { riveHud: () => RIVE_HUD && RIVE_HUD.info(), AF, afPress, afDodge, afMoveVec, M1N, NET_J, m01Turn, m01Intent, SF, FORK, sfAct, sfInput, PWA, BOA, CHR, getBoss: () => bossModel, getBoga: () => bogaBossModel, M1, M1_CH, M1P, M1_PCT, M1_SCH, OBSTACLE, hitBoxO, hitBox, m01Sp, m01Row, startSlam, m01Next, m01Reset, m01Eval, m01Tint, m01Roof, m01Alley, track, takeHit, heroModels, S02, loadS02, s02Apply, CINE, cineStart, cineFinish, CINE_SCENES, winStory, missionCard, STORY, WM_LOC, wmState, wmCur, show, view, WM, wmRender, wmFocus, saveSel, levelByN, ctlInput, ctlLast, PWR, showSpeaker, J, CTL, SEL, startMission, goMenu, input, FLOW, beginMissionFlow, openCharSelect, INTRO, startIntro, finishIntro, GM, gmReset, stepGM, stepGame, updateCamera, active, VEH, E30, setEnvStyle, envSections, TESTING, STAGE, STAGE_CAST, castReport, CMAP, cmapFocus, applyStageTheme, heroDrag, angOn, setRadioOpen, setRadioSrc, ANG, playNow, TEXKIT, SM, OBSTACLE, ENV, showResults, setMissionState, boss, MS, GLB, loadSayedGLB, glbBuild, PERF, IS_MOBILE, RADIO, RADIO_FILES, radioTracks, audioLevel: () => { const A = AUDIO; if (!A.analyser) return 0; const d = new Float32Array(A.analyser.fftSize); A.analyser.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, scene, camera, player, renderer, state, input, active, pickups, collecting, bursts, spawn, mission, MISSION, restart, TRACK, ui, score, get sayed() { return sayed; }, heroModels, rideModels, SEL, view, LEVELS, CHARS, RIDES, go, show, nav, THUMB, heroBubble, VOICE_FILES, SONGS, npcs, sayedMode, npcMode, npcCelebrate, clock, get flinch() { return sayedFlinch; }, envSections, AUDIO, SETTINGS, SFX, MS, setMissionState, progress, PWR, POWER, activatePower, boss, BOSS_CFG, M01, DEBUG, warp, bossModel, hankash, runSpeed, tele, VOICE, VOICE_CLIPS, playVoice, stopVoice, unlockAudio, ITEMS, CRATES, TTS, breakCrate, rollCrate, debris, startMission, endRun, audioSelfCheck, CBT, throwTool, raiseGuard, SPEECH, speak, stopAllSpeech, applyAudioNow: () => applyAudio() };
 </script>
 </body>
 </html>
