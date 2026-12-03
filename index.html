@@ -136,6 +136,9 @@
   #afBtns .afb2.kick { right: 104px; bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
   #afBtns .afb2.block { right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 130px); }
   #afBtns .afb2.dodge { right: 92px; bottom: calc(env(safe-area-inset-bottom, 0px) + 108px); background: rgba(24,70,120,.7); }
+  #afBtns .afb2.jump { right: 176px; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); background: rgba(40,110,60,.72); } body:not(.af-side) #afBtns .afb2.jump { display: none; }
+  body.af-side #afNote { top: auto !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); max-width: min(420px, 44vw); }
+  #afHud #afRound { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font: 800 11px system-ui, Tahoma, sans-serif; color: #ffd166; background: rgba(0,0,0,.5); padding: 1px 9px; border-radius: 9px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   #afBtns .afb2.on { transform: scale(.92); filter: brightness(1.35); } #afBtns .afb2.dodge.cd { opacity: .45; }
   .pop.big { font-size: 26px; color: #ffd36a; top: calc(var(--top) + 150px); }
   #hudMuteBtn { top: var(--top); left: 72px; width: 44px; height: 52px; border: 0; border-radius: 14px; pointer-events: auto; background: var(--panel); color: var(--ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
@@ -4925,7 +4928,8 @@ function sfReset() {
 // Lock-on camera · stick/WASD = move (forward = toward Bo'ga, sideways = circle him) · Punch / Kick (chains: P-P-P hook, P-P-K launcher) · Block (hold) · Dodge (+direction: sidestep / backstep).
 // Bo'ga: jab, 2-3 hit combo, wide sweep, charge, grab (unblockable), crate throw — each telegraphed (decal + icon + pose) with a punish window; poise → stagger; perfect dodge → counter window.
 const AF = { enabled: SF.enabled && !/[?&]arena=off\b/.test(location.search), on: false, built: false, ph: '', t: 0, z0: 0, hs: 0, slow: 0, slowT: 0, fails: 0, dmgScale: 1, combo: 0, comboT: 0, best: 0, perf: 0, counters: 0, hitsOn: 0, camYaw: 0, mx: 0, my: 0, keys: new Set(), stick: { x: 0, y: 0 }, blkHeld: false, tapT: { l: -9, r: -9 }, projs: [], used: false, vic: false, clueOn: 0, tipT: 0, fin: null };
-const AF_X = 3.9, AF_Z0 = -7.0, AF_Z1 = 4.0, AF_R = 0.45;
+const AF_X = 3.9, AF_Z0 = -7.0, AF_Z1 = 4.0, AF_R = 0.45, AF_LC = -1.0, AF_LH = 1.1;   // AF_LC/AF_LH: side-view (2.5D) lane centre + half-depth
+const afTurn = (o, k, tg, dt) => { if (o[k] === undefined) o[k] = tg; const d = ((tg - o[k] + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; o[k] += d * Math.min(1, dt * 16); return o[k]; };
 const AF_P = { P1: { u: .07, a: .08, r: .17, d: 3.5, k: .22, po: 7, reach: 1.55, pose: 'jab' }, P2: { u: .07, a: .08, r: .19, d: 4.5, k: .22, po: 8, reach: 1.55, pose: 'cross' }, P3: { u: .13, a: .1, r: .34, d: 7, k: .95, po: 18, reach: 1.7, pose: 'hook' },
   K1: { u: .19, a: .1, r: .4, d: 8, k: .85, po: 20, reach: 1.95, pose: 'kick' }, K2: { u: .15, a: .12, r: .48, d: 11, k: 1.6, po: 36, reach: 2.15, pose: 'kick2' } };
 const AF_B = {
@@ -4944,10 +4948,10 @@ function afBuild() {
   AF.dStrip = mk(new THREE.PlaneGeometry(1, 1), 0xe8343a); AF.dRing = mk(new THREE.RingGeometry(0.15, 1, 40), 0xe8343a); AF.dDisc = mk(new THREE.CircleGeometry(1, 28), 0xffc23a);
   AF.shadowP = null;
   const hud = document.createElement('div'); hud.id = 'afHud'; hud.className = 'ui';
-  hud.innerHTML = '<div class="afb me"><b>' + sl('سيد', 'Sayed') + '</b><div class="bar"><i id="afHpP"></i></div></div><div class="afb bo"><b>' + sl('بوعجة', "Bo'ga") + '</b><div class="bar"><i id="afHpB"></i><u id="afPoise"></u></div></div><div id="afCombo"></div><div id="afWarn"></div>'; hudEl.appendChild(hud);
+  hud.innerHTML = '<div class="afb me"><b>' + sl('سيد', 'Sayed') + '</b><div class="bar"><i id="afHpP"></i></div></div><div class="afb bo"><b>' + sl('بوعجة', "Bo'ga") + '</b><div class="bar"><i id="afHpB"></i><u id="afPoise"></u></div></div><div id="afRound"></div><div id="afCombo"></div><div id="afWarn"></div>'; hudEl.appendChild(hud);
   const pad = document.createElement('div'); pad.id = 'afPad'; pad.className = 'ui'; pad.innerHTML = '<div class="ring"><i class="knob"></i></div>'; hudEl.appendChild(pad);
   const bt = document.createElement('div'); bt.id = 'afBtns'; bt.className = 'ui';
-  bt.innerHTML = [['punch', '👊', 'لكمة', 'Punch'], ['kick', '🦵', 'ركلة', 'Kick'], ['block', '🛡️', 'صدّ', 'Block'], ['dodge', '💨', 'مراوغة', 'Dodge']].map(([k, e, a, n]) => `<button type="button" class="afb2 ${k}" data-k="${k}"><span>${e}</span><small>${sl(a, n)}</small></button>`).join(''); hudEl.appendChild(bt);
+  bt.innerHTML = [['punch', '👊', 'لكمة', 'Punch'], ['kick', '🦵', 'ركلة', 'Kick'], ['block', '🛡️', 'صدّ', 'Block'], ['dodge', '💨', 'مراوغة', 'Dodge'], ['jump', '⬆️', 'قفز', 'Jump']].map(([k, e, a, n]) => `<button type="button" class="afb2 ${k}" data-k="${k}"><span>${e}</span><small>${sl(a, n)}</small></button>`).join(''); hudEl.appendChild(bt);
   for (const b of bt.querySelectorAll('button')) { const k = b.dataset.k;
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch {} afPress(k, true); });
     const up = () => { b.classList.remove('on'); if (k === 'block') afPress('block', false); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); }
@@ -4959,8 +4963,9 @@ function afBuild() {
   const KM = { KeyZ: 'punch', KeyJ: 'punch', KeyX: 'kick', KeyK: 'kick', KeyV: 'dodge', Space: 'dodge', KeyC: 'block', KeyL: 'block' };
   addEventListener('keydown', (e) => { if (!AF.on) return; const c = e.code;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault();
-    if (c === 'KeyQ') { if (!e.repeat) afDodge(-1, 0); return; } if (c === 'KeyE') { if (!e.repeat) afDodge(1, 0); return; }
-    if ((c === 'ArrowLeft' || c === 'KeyA' || c === 'ArrowRight' || c === 'KeyD') && !e.repeat) { const s = (c === 'ArrowLeft' || c === 'KeyA') ? 'l' : 'r', nowT = performance.now() / 1000; if (nowT - AF.tapT[s] < 0.26) afDodge(s === 'l' ? -1 : 1, 0); AF.tapT[s] = nowT; }
+    if (c === 'KeyQ') { if (!e.repeat) AF.side ? afDepth(-1) : afDodge(-1, 0); return; } if (c === 'KeyE') { if (!e.repeat) AF.side ? afDepth(1) : afDodge(1, 0); return; }
+    if ((c === 'ArrowLeft' || c === 'KeyA' || c === 'ArrowRight' || c === 'KeyD') && !e.repeat) { const s = (c === 'ArrowLeft' || c === 'KeyA') ? 'l' : 'r', nowT = performance.now() / 1000; if (nowT - AF.tapT[s] < 0.26) { if (AF.side) { if ((s === 'l') === (AF.b.x > AF.p.x)) afDodge(0, 1); } else afDodge(s === 'l' ? -1 : 1, 0); } AF.tapT[s] = nowT; }
+    if (AF.side && !e.repeat) { if (c === 'ArrowUp' || c === 'KeyW') afJump(); else if (c === 'ArrowDown' || c === 'KeyS') afDepth(1); }
     AF.keys.add(c); if (KM[c] && !e.repeat) afPress(KM[c], true); });
   addEventListener('keyup', (e) => { AF.keys.delete(e.code); if (KM[e.code] === 'block' && AF.on) afPress('block', false); });
   addEventListener('blur', () => { AF.keys.clear(); AF.blkHeld = false; });
@@ -4969,13 +4974,14 @@ function afBuild() {
 function afMoveVec() {                                                                     // x: +right, y: +back (screen-down)
   let x = AF.stick.x, y = AF.stick.y; const k = AF.keys;
   if (k.has('ArrowLeft') || k.has('KeyA')) x -= 1; if (k.has('ArrowRight') || k.has('KeyD')) x += 1; if (k.has('ArrowUp') || k.has('KeyW')) y -= 1; if (k.has('ArrowDown') || k.has('KeyS')) y += 1;
+  if (AF.side) return [afClamp(x, -1, 1), afClamp(y, -1, 1)];
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return [x, y];
 }
 function afTip(ar, en, secs = 3) { const el = document.getElementById('afNote'); if (!el) return; el.textContent = sl(ar, en); el.classList.add('show'); AF.tipT = secs; }
 const afBPos = () => ({ x: AF.b.x, z: AF.b.z });
 function afInit() {
-  const p = AF.p = { x: 0, z: 1.8, vx: 0, vz: 0, hp: 100, max: 100, st: 'idle', stT: 0, atk: null, atkT: 0, hit: false, chain: '', chainT: 0, buf: null, bufT: -9, inv: 0, invK: '', dodgeAt: -9, cdD: 0, blk: 0, hurtI: 0, chainAt: -9, kx: 0, kz: 0, face: 0, pose: 'idle', pT: 0, dx: 0, dz: 0 };
-  const b = AF.b = { x: 0, z: -2.6, hp: 250, max: 250, st: 'idle', stT: 1.0, atk: null, atkT: 0, hit: false, hit2: 0, poise: 0, poiseT: 0, lx: 0, lz: 1, cd: 1.0, last: '', rep: 0, kx: 0, kz: 0, face: Math.PI, pose: 'idle', pT: 0, sd: 1, sT: 0, y: 0, armor: false, ex: 0, charged: 0 };
+  const S = AF.side, p = AF.p = { x: S ? -(camera.aspect < 0.85 ? 0.9 : 1.9) : 0, z: S ? AF_LC : 1.8, y: 0, vy: 0, upHeld: false, dnHeld: false, jumpAt: -9, sg: 1, vx: 0, vz: 0, hp: 100, max: 100, st: 'idle', stT: 0, atk: null, atkT: 0, hit: false, chain: '', chainT: 0, buf: null, bufT: -9, inv: 0, invK: '', dodgeAt: -9, cdD: 0, blk: 0, hurtI: 0, chainAt: -9, kx: 0, kz: 0, face: 0, pose: 'idle', pT: 0, dx: 0, dz: 0 };
+  const b = AF.b = { x: S ? (camera.aspect < 0.85 ? 0.9 : 1.9) : 0, z: S ? AF_LC : -2.6, sg: -1, hp: 250, max: 250, st: 'idle', stT: 1.0, atk: null, atkT: 0, hit: false, hit2: 0, poise: 0, poiseT: 0, lx: S ? -1 : 0, lz: S ? 0 : 1, cd: 1.0, last: '', rep: 0, kx: 0, kz: 0, face: Math.PI, pose: 'idle', pT: 0, sd: 1, sT: 0, y: 0, armor: false, ex: 0, charged: 0 };
   Object.assign(AF, { combo: 0, comboT: 0, hs: 0, slow: 0, slowT: 0, projs: [] });
 }
 function afEnter() {
@@ -4983,18 +4989,21 @@ function afEnter() {
   for (const list of [active, pickups]) while (list.length) recycle(list, list.length - 1);
   for (const k of POWER_IDS) endPower(k, true); clearTelegraph(); boss.mode = 'hidden'; bossBubble.classList.remove('show');
   SF.g.position.set(0, 0, AF.z0); SF.g.visible = true; SF.doorM.position.y = 7.2; document.body.classList.add('sf-on', 'af-on'); SF.on = false; if (SF.clue) SF.clue.visible = false;
-  afInit(); AF.ph = 'intro'; AF.t = 0; AF.camYaw = 0; AF.snapCam = 1; AF.carry = M1.carry || null; M1.carry = null;
+  AF.side = !/[?&]fight=free\b/.test(location.search); AF.run = { x: player.position.x }; AF.r2 = 0; document.body.classList.toggle('af-side', AF.side);
+  afInit(); if (AF.side) { AF.start = { x: AF.p.x, z: AF.p.z }; AF.p.x = AF.run.x; AF.p.z = 0; } AF.ph = 'intro'; AF.t = 0; AF.camYaw = 0; AF.snapCam = AF.side ? 0 : 1; AF.carry = M1.carry || null; M1.carry = null;
   bossModel.visible = true; bossModel.rotation.order = 'YXZ'; sayed.rotation.order = 'YXZ'; bossModel.userData.afY0 = bossModel.position.y; boss.hp = BOSS_CFG.hp; boss.mode = 'hidden';
-  state.hits = 0; renderHits(); state.invuln = 0; player.visible = true; player.rotation.set(0, 0, 0); player.position.set(0, PLAYER_Y, AF.z0 + AF.p.z); AF.b.y = 7;
+  state.hits = 0; renderHits(); state.invuln = 0; player.visible = true; player.rotation.set(0, 0, 0); player.position.set(AF.side ? AF.run.x : 0, PLAYER_Y, AF.z0 + AF.p.z); AF.b.y = 7;
   SFX.bossIn(); banner(t('bossTitle'), 'boss'); renderMissionHud(true);
   setTimeout(() => AF.on && AF.ph === 'intro' && sfBubble('أخيرًا جيت! مفيش فرح النهارده… ولا بكرة.', 'Finally! No wedding today… or tomorrow.', 2.6), 1300);
   setTimeout(() => AF.on && AF.ph === 'intro' && sfBubble('كنت بنفّذ الأوامر يا عريس.', 'Just following orders, groom.', 2.2), 3000);
 }
-function afCmdStart() { AF.ph = 'fight'; AF.t = 0; banner(sl('ابدأ القتال!', 'FIGHT!'), 'boss'); SFX.goal && SFX.goal(); afTip('تحرّك حوالين بوعجة · 👊 ورا بعض = كومبو · 🛡️ اسند · 💨 راوغ', 'Circle Bo\'ga · 👊 chain = combo · 🛡️ block · 💨 dodge', 4.2); }
+function afCmdStart() { AF.ph = 'fight'; AF.t = 0; banner(sl('ابدأ القتال!', 'FIGHT!'), 'boss'); SFX.goal && SFX.goal(); if (AF.side) afTip('◀ ▶ تحرّك · ▲ قفز · 👊🦵 كومبو · 🛡️ اسند · 💨 تراجع · Q/E خطوة جانبية', '◀ ▶ move · ▲ jump · 👊🦵 combo · 🛡️ block · 💨 backstep · Q/E sidestep', 4.6); else afTip('تحرّك حوالين بوعجة · 👊 ورا بعض = كومبو · 🛡️ اسند · 💨 راوغ', 'Circle Bo\'ga · 👊 chain = combo · 🛡️ block · 💨 dodge', 4.2); }
 function afPress(k, down) {
   if (!AF.on) return; const p = AF.p;
   if (k === 'block') { AF.blkHeld = down; return; }
   if (!down || AF.ph !== 'fight' || p.st === 'down') return;
+  if (k === 'jump') { afJump(); return; }
+  if (k === 'dodge' && AF.side) { const [, my2] = afMoveVec(); if (my2 > 0.5) afDepth(1); else if (my2 < -0.5) afDepth(-1); else afDodge(0, 1); return; }
   if (k === 'dodge') { const [mx, my] = afMoveVec(); if (Math.abs(mx) > 0.45 && Math.abs(mx) >= Math.abs(my) * 0.8) afDodge(Math.sign(mx), 0); else afDodge(0, 1); return; }
   p.buf = k; p.bufT = AF.t;
 }
@@ -5003,6 +5012,8 @@ function afDodge(side, back) {
   const u = afAxis(), rx = -u.z, rz = u.x; p.st = 'dodge'; p.stT = side ? 0.3 : 0.28; p.inv = 0.22; p.invK = side ? 'side' : 'back'; p.cdD = side ? 0.55 : 0.6; p.dodgeAt = AF.t; p.atk = null; p.buf = null; p.chain = '';
   const dist = side ? 2.3 : 2.4; p.dx = side ? rx * side * dist / p.stT : -u.x * dist / p.stT; p.dz = side ? rz * side * dist / p.stT : -u.z * dist / p.stT; p.pose = side ? (side > 0 ? 'stepR' : 'stepL') : 'back'; p.pT = 0; SFX.lane && SFX.lane();
 }
+function afJump() { const p = AF.p; if (!AF.side || AF.ph !== 'fight' || p.y > 0.01 || p.st === 'hurt' || p.st === 'down' || p.st === 'dodge' || p.st === 'atk') return; p.vy = 8.4; p.y = 0.001; p.jumpAt = AF.t; p.dodgeAt = AF.t; p.st = 'idle'; SFX.lane && SFX.lane(); }
+function afDepth(dir) { afDodge(dir * ((AF.p.sg || 1)), 0); }
 function afAxis() { let dx = AF.b.x - AF.p.x, dz = AF.b.z - AF.p.z; const m = Math.hypot(dx, dz) || 1; return { x: dx / m, z: dz / m, d: m }; }
 function afStartAtk(id) {
   const p = AF.p, A = AF_P[id]; p.atk = id; p.atkT = 0; p.hit = false; p.st = 'atk'; p.pose = A.pose; p.pT = 0; p.buf = null; p.chainT = 0; SFX.lane && SFX.lane();
@@ -5018,7 +5029,7 @@ function afDamageB(dmg, kb, po, heavy, id) {
   if (b.st === 'tele') { if (heavy) { counter = true; d *= 1.5; AF.counters++; } else { d *= 0.55; po *= 0.4; } }
   if (b.st === 'stagger' || b.st === 'rec' && b.atk && b.atk !== 'jab') d *= 1.15;
   AF.combo++; AF.comboT = 1.3; AF.best = Math.max(AF.best, AF.combo); if (AF.combo > 1) d *= 1 + Math.min(0.5, 0.06 * (AF.combo - 1));
-  b.hp = Math.max(0, b.hp - d); b.poise += po * (b.st === 'stagger' ? 0 : 1); b.poiseT = 2.4;
+  b.hp = Math.max(0, b.hp - d); if (!AF.r2 && b.hp > 0 && b.hp < b.max * 0.5) { AF.r2 = 1; banner(sl('الجولة 2!', 'ROUND 2!'), 'boss'); } b.poise += po * (b.st === 'stagger' ? 0 : 1); b.poiseT = 2.4;
   const ax = afAxis(); b.kx = ax.x * kb * 3.2; b.kz = ax.z * kb * 3.2;
   const armored = b.armor || (b.st === 'act' && (b.atk === 'charge' || b.atk === 'grab'));
   if (!armored && b.st !== 'stagger') {
@@ -5057,6 +5068,7 @@ function afPickB() {
 function afEvade(Bk, lock) {                                                                 // is Sayed out of the strike (after i-frames / geometry)? → true = missed
   const p = AF.p, b = AF.b, B = AF_B[Bk]; const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz);
   if (p.inv > 0 && !(B.type === 'wide' && p.invK === 'side')) return true;
+  if (AF.side && p.y > 0.5 && (B.type === 'wide' || B.type === 'grab')) return true;                       // airborne: sweeps and grabs pass underneath
   if (B.type === 'wide') return d > B.reach + AF_R; if (B.type === 'grab') { const perp = Math.abs(dx * lock.z - dz * lock.x), along = dx * lock.x + dz * lock.z; return !(along > -0.2 && d <= B.reach + AF_R && perp < 1.1); }
   const perp = Math.abs(dx * lock.z - dz * lock.x), along = dx * lock.x + dz * lock.z; return !(along > -0.3 && along <= B.reach + AF_R && perp < 0.95);
 }
@@ -5074,7 +5086,9 @@ function afPerfect() {
 function afUpdateP(dt) {
   const p = AF.p, u = afAxis(); p.cdD = Math.max(0, p.cdD - dt); p.inv = Math.max(0, p.inv - dt); p.hurtI = Math.max(0, p.hurtI - dt); p.pT += dt;
   if (AF.comboT > 0) { AF.comboT -= dt; if (AF.comboT <= 0) { AF.combo = 0; document.getElementById('afCombo').classList.remove('show'); } }
-  p.face = afAng(u.x, u.z); const [mx, my] = afMoveVec(), rx = -u.z, rz = u.x;
+  if (AF.side) { const sdx = AF.b.x - p.x; if (Math.abs(sdx) > 0.12) p.sg = sdx > 0 ? 1 : -1; p.face = p.sg * Math.PI / 2; } else p.face = afAng(u.x, u.z); const [mx, my] = afMoveVec(), rx = -u.z, rz = u.x;
+  if (AF.side) { if (p.y > 0 || p.vy > 0) { p.vy -= 24 * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
+    const upN = my < -0.6, dnN = my > 0.6; if (upN && !p.upHeld) afJump(); if (dnN && !p.dnHeld && p.y === 0) afDepth(1); p.upHeld = upN; p.dnHeld = dnN; }
   if (p.st === 'dodge') { p.x += p.dx * dt; p.z += p.dz * dt; p.stT -= dt; if (p.stT <= 0) { p.st = 'idle'; p.pose = 'idle'; } }
   else if (p.st === 'hurt') { p.stT -= dt; if (p.stT <= 0) { p.st = 'idle'; p.pose = 'idle'; } }
   else if (p.st === 'down') { }
@@ -5089,8 +5103,8 @@ function afUpdateP(dt) {
     if (p.buf) { if (p.chain && AF.t - p.chainAt > 0.5) p.chain = ''; afTryBuf(); }
     if (p.st !== 'atk') {
       p.blk = AF.blkHeld ? Math.min(1, p.blk + dt * 9) : Math.max(0, p.blk - dt * 9); p.st = AF.blkHeld ? 'blk' : 'idle';
-      const sp = p.st === 'blk' ? 1.3 : (my > 0 ? 2.6 : 3.5), wx = (u.x * -my + rx * mx) * sp, wz = (u.z * -my + rz * mx) * sp;
-      p.vx += (wx - p.vx) * Math.min(1, dt * 14); p.vz += (wz - p.vz) * Math.min(1, dt * 14); p.x += p.vx * dt; p.z += p.vz * dt; p.pose = p.st === 'blk' ? 'block' : (Math.hypot(mx, my) > 0.1 ? 'walk' : 'idle');
+      const sp = p.st === 'blk' ? 1.3 : AF.side ? (mx * p.sg < 0 ? 2.6 : 3.5) : (my > 0 ? 2.6 : 3.5), wx = AF.side ? mx * sp : (u.x * -my + rx * mx) * sp, wz = AF.side ? 0 : (u.z * -my + rz * mx) * sp;
+      p.vx += (wx - p.vx) * Math.min(1, dt * 14); p.vz += (wz - p.vz) * Math.min(1, dt * 14); p.x += p.vx * dt; p.z += p.vz * dt; p.pose = p.st === 'blk' ? 'block' : ((AF.side ? Math.abs(mx) > 0.1 : Math.hypot(mx, my) > 0.1) ? 'walk' : 'idle'); if (AF.side && p.y > 0.05) p.pose = 'jump';
     }
   }
   p.x += p.kx * dt; p.z += p.kz * dt; const kd = Math.exp(-dt * 7); p.kx *= kd; p.kz *= kd;
@@ -5100,13 +5114,13 @@ function afUpdateB(dt) {
   b.x += b.kx * dt; b.z += b.kz * dt; const kd = Math.exp(-dt * 6); b.kx *= kd; b.kz *= kd;
   if (b.st === 'idle') { b.stT -= dt; b.pose = 'walk';
     const want = ax.d > 2.2 ? 1 : ax.d < 1.3 ? -0.6 : 0; b.sT -= dt; if (b.sT <= 0) { b.sT = 0.8 + Math.random() * 0.9; b.sd = Math.random() < 0.5 ? -1 : 1; }
-    const sp = 2.5, rx = ax.z, rz = -ax.x, st = ax.d < 3.4 ? 1.5 * b.sd : 0; b.x += (-ax.x * want * sp + rx * st * 0.5) * dt; b.z += (-ax.z * want * sp + rz * st * 0.5) * dt; if (want === 0 && st === 0) b.pose = 'idle';
+    const sp = 2.5, rx = ax.z, rz = -ax.x, st = (!AF.side && ax.d < 3.4) ? 1.5 * b.sd : 0; b.x += (-ax.x * want * sp + rx * st * 0.5) * dt; b.z += (-ax.z * want * sp + rz * st * 0.5) * dt; if (AF.side) b.z += (p.z - b.z) * Math.min(1, dt * 1.6); if (want === 0 && st === 0) b.pose = 'idle';
     if (b.stT <= 0 && b.cd <= 0 && p.st !== 'down') afPickB();
   } else if (b.st === 'tele') { const B = AF_B[b.atk]; b.atkT += dt; const tu = B.u * b.tmul, u = b.atkT / tu;
     if (u < 0.7) { b.lx = -ax.x; b.lz = -ax.z; } b.pose = 'tele'; afDecals(1, B); const m = AF.dStrip.visible ? AF.dStrip : AF.dRing.visible ? AF.dRing : AF.dDisc; m.material.opacity = 0.2 + 0.35 * Math.abs(Math.sin(b.atkT * 13)) + 0.15 * u;
     afWarn(B, true); if (b.atkT >= tu) { b.st = 'act'; b.atkT = 0; b.hit = false; b.hit2 = 0; afDecals(1, B); m.material.opacity = 0.7; b.pose = 'strike'; b.pT = 0; AF.slowT = 0; if (B.type === 'ranged') afThrow(); if (B.type === 'charge') { b.armor = true; } }
   } else if (b.st === 'act') { const B = AF_B[b.atk]; b.atkT += dt; afWarn(B, false);
-    if (B.type === 'charge') { b.x += b.lx * B.spd * dt; b.z += b.lz * B.spd * dt; const d = Math.hypot(p.x - b.x, p.z - b.z); if (!b.hit && d < 1.15) { b.hit = true; afBStrikeCharge(); } if (b.atkT >= B.a || b.x > AF_X + 0.2 || b.x < -AF_X - 0.2 || b.z < AF_Z0 - 0.2 || b.z > AF_Z1 + 0.2) { b.st = 'rec'; b.stT = B.r + (b.rbonus || 0); b.pose = 'rec'; afDecals(0); } }
+    if (B.type === 'charge') { b.x += b.lx * B.spd * dt; b.z += b.lz * B.spd * dt; const d = Math.hypot(p.x - b.x, p.z - b.z); if (!b.hit && d < 1.15) { b.hit = true; afBStrikeCharge(); } if (b.atkT >= B.a || b.x > (AF.xs || AF_X) + 0.2 || b.x < -(AF.xs || AF_X) - 0.2 || b.z < AF_Z0 - 0.2 || b.z > AF_Z1 + 0.2) { b.st = 'rec'; b.stT = B.r + (b.rbonus || 0); b.pose = 'rec'; afDecals(0); } }
     else { if (!b.hit && b.atkT >= 0.001) { b.hit = true; if (B.type !== 'ranged') afBStrike(b.atk, B.d * 1); }
       if (B.extra && b.hit2 < B.extra.length) { const ex = B.extra[b.hit2]; if (b.atkT >= ex[0]) { b.hit2++; b.lx = -ax.x; b.lz = -ax.z; b.pose = b.hit2 % 2 ? 'strike2' : 'strike'; b.pT = 0; afBStrike(b.atk, ex[1]); } }
       if (b.pt3 && b.atkT >= 0.82 && !b.third) { b.third = 1; b.lx = -ax.x; b.lz = -ax.z; b.pose = 'strike'; b.pT = 0; afBStrike(b.atk, 11); }
@@ -5117,7 +5131,7 @@ function afUpdateB(dt) {
   if (b.st !== 'tele' && b.st !== 'act') afWarn(null, false);
   const d2 = Math.hypot(p.x - b.x, p.z - b.z); if (d2 < 0.92) { const k = (0.92 - d2) / 2, nx = (b.x - p.x) / (d2 || 1), nz = (b.z - p.z) / (d2 || 1); b.x += nx * k; b.z += nz * k; p.x -= nx * k; p.z -= nz * k; }
 }
-function afBStrikeCharge() { const p = AF.p, b = AF.b; if (p.inv > 0 && true) { if (AF.t - p.dodgeAt < 0.42) afPerfect(); return; } if (p.hurtI > 0) return; if (AFblockOk()) { afBlockedP(15, b); return; } afHurtP(15, 1.6, b, true); }
+function afBStrikeCharge() { const p = AF.p, b = AF.b; if (p.inv > 0 && true) { if (AF.t - p.dodgeAt < 0.42) afPerfect(); return; } if (AF.side && p.y > 0.5) { if (AF.t - p.jumpAt < 0.55) afPerfect(); return; } if (p.hurtI > 0) return; if (AFblockOk()) { afBlockedP(15, b); return; } afHurtP(15, 1.6, b, true); }
 const AFblockOk = () => AF.blkHeld && (AF.p.st === 'blk' || AF.p.st === 'idle');
 function afThrow() { const b = AF.b, p = AF.p; const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), new THREE.MeshLambertMaterial({ color: 0xa8723a })); const dx = p.x - b.x, dz = p.z - b.z, L = Math.hypot(dx, dz) || 1; m.position.set(b.x, 1.5, AF.z0 + b.z); SF.g.parent.add(m); AF.projs.push({ m, x: b.x, z: b.z, vx: dx / L * 11, vz: dz / L * 11, t: 0 }); }
 function afWarn(B, tele) { const el = document.getElementById('afWarn'); if (!el) return; if (!B) { el.classList.remove('show', 'grab'); return; } el.textContent = B.type === 'grab' ? '‼' : '!'; el.classList.toggle('grab', B.type === 'grab'); el.classList.add('show');
@@ -5165,6 +5179,7 @@ function afPoseJ(ch, pose, T, dt, kind) {                                       
   else if (pose === 'kick2') { set('legR', -1.75); set('shinR', 0.0); set('legL', 0.3); set('armR', -0.3, 0, -1.4); set('armL', -0.3, 0, 1.4); set('foreR', -0.4); set('foreL', -0.4); set('torso', lean - 0.4); hipDY = 0.04; }
   else if (pose === 'stepL' || pose === 'stepR') { guard(); const s = pose === 'stepL' ? -1 : 1; set('torso', lean + 0.1, 0.2 * s, -0.35 * s); set('legR', -0.5); set('legL', 0.5); hipDY = -0.05; }
   else if (pose === 'back') { guard(); set('torso', lean - 0.25); set('head', -0.2); set('legR', -0.5); set('shinR', 0.5); hipDY = -0.03; }
+  else if (pose === 'jump') { guard(); set('legR', -0.9); set('shinR', 0.9); set('legL', -0.2); set('shinL', 0.5); set('armR', -1.2, 0, -0.6); set('armL', -1.2, 0, 0.6); set('foreR', -1.2); set('foreL', -1.2); set('torso', lean + 0.05); }
   else if (pose === 'hurt') { set('torso', lean - 0.35, 0, 0.1); set('head', -0.45); set('armR', -0.3, 0, -0.9); set('armL', -0.3, 0, 0.9); set('foreR', -0.3); set('foreL', -0.3); set('legR', -0.4); set('shinR', 0.5); }
   else if (pose === 'dizzy') { set('torso', lean + 0.35, Math.sin(T * 6) * 0.25, Math.sin(T * 5) * 0.12); set('head', 0.4, Math.sin(T * 7) * 0.4); set('armR', -0.2, 0, -0.3); set('armL', -0.2, 0, 0.3); set('foreR', -0.3); set('foreL', -0.3); hipDY = -0.06; }
   else if (pose === 'down') { set('torso', lean + 0.5); set('head', 0.4); set('armR', -0.3, 0, -0.7); set('armL', -0.3, 0, 0.7); set('legR', -0.6); set('shinR', 0.8); hipDY = -0.18; }
@@ -5235,6 +5250,7 @@ const RIVE_HUD = !/[?&]rive=on\b/.test(location.search) ? null : (() => {
 })();
 function afHud() {
   const p = AF.p, b = AF.b; document.getElementById('afHpP').style.width = Math.max(0, p.hp / p.max * 100) + '%'; document.getElementById('afHpB').style.width = Math.max(0, b.hp / b.max * 100) + '%'; document.getElementById('afPoise').style.width = Math.min(100, b.poise / 50 * 100) + '%';
+  { const rd = document.getElementById('afRound'), r = b.hp < b.max * 0.5 ? 2 : 1; if (rd && rd.dataset.r !== String(r)) { rd.dataset.r = r; rd.textContent = sl('جولة ' + r + '/2', 'ROUND ' + r + '/2'); } }
   RIVE_HUD && RIVE_HUD.tick(AF);
   mh.bossFill.style.width = Math.max(0, b.hp / b.max * 100) + '%';
   const bt = document.getElementById('afBtns'); bt.classList.toggle('cd', p.cdD > 0); bt.querySelector('.dodge').classList.toggle('cd', p.cdD > 0); bt.querySelector('.block').classList.toggle('on', AF.blkHeld);
@@ -5243,14 +5259,15 @@ function afStep(dtRaw) {
   const sf = AF.slowT > 0 ? AF.slow : 1; if (AF.slowT > 0) AF.slowT -= dtRaw; let dt = dtRaw * sf; state.time += dtRaw; const T = clock.elapsedTime;
   if (AF.hs > 0) { AF.hs -= dtRaw; dt = 0; } AF.t += dt; AF.tipT > 0 && (AF.tipT -= dtRaw) <= 0 && afNoteHide(); FX.shake > 0 && (FX.shake = Math.max(0, FX.shake - dtRaw * 0.6));
   const p = AF.p, b = AF.b;
-  if (AF.ph === 'intro') { const u = Math.min(1, AF.t / 1.1); SF.doorM.position.y = 7.2 - 4.8 * u * u * (3 - 2 * u); b.y = Math.max(0, b.y - dtRaw * 9); if (b.y <= 0 && !AF.landed) { AF.landed = 1; FX.shake = 0.5; SFX.bossHit && SFX.bossHit(); } b.pose = b.y > 0.1 ? 'fly' : 'tele'; p.pose = 'idle'; if (AF.t > 4.2) { AF.landed = 0; afCmdStart(); } }
+  if (AF.ph === 'intro') { const u = Math.min(1, AF.t / 1.1); SF.doorM.position.y = 7.2 - 4.8 * u * u * (3 - 2 * u); b.y = Math.max(0, b.y - dtRaw * 9); if (b.y <= 0 && !AF.landed) { AF.landed = 1; FX.shake = 0.5; SFX.bossHit && SFX.bossHit(); } b.pose = b.y > 0.1 ? 'fly' : 'tele'; p.pose = 'idle'; if (AF.side) { const k = Math.min(1, AF.t / 1.0), e = k * k * (3 - 2 * k); p.x = AF.run.x + (AF.start.x - AF.run.x) * e; p.z = AF.start.z * e; p.face = Math.PI / 2 * e; p.pose = k < 0.97 ? 'walk' : 'idle'; } if (AF.t > 4.2) { AF.landed = 0; afCmdStart(); } }
   else if (AF.ph === 'fight') { afUpdateP(dt); if (AF.ph === 'fight') { afUpdateB(dt); afProj(dt); } }
   else if (AF.ph === 'ko') { afKOStep(dt); afUpdateB(dt * 0); }
   else if (AF.ph === 'fin') { afFinStep(dt); }
   if (AF.ph !== 'fin') { p.x = afClamp(p.x, -AF_X, AF_X); p.z = afClamp(p.z, AF_Z0, AF_Z1); b.x = afClamp(b.x, -AF_X - 0.3, AF_X + 0.3); b.z = afClamp(b.z, AF_Z0, AF_Z1); }
+  if (AF.side && AF.ph !== 'fin') { const XS = AF.xs = camera.aspect < 0.85 ? 1.2 : 3.5; p.x = afClamp(p.x, -XS, XS); b.x = afClamp(b.x, -XS - 0.3, XS + 0.3); p.z = afClamp(p.z, AF_LC - AF_LH, AF_LC + AF_LH); b.z = afClamp(b.z, AF_LC - AF_LH, AF_LC + AF_LH); }
   // place + orient both fighters, then pose
-  player.position.set(p.x, PLAYER_Y, AF.z0 + p.z); player.visible = !(p.hurtI > 0 && p.st !== 'hurt' && Math.floor(AF.t * 14) % 2 === 0 && false); sayed.rotation.y = p.face + (ARENA_FACE || 0);
-  bossModel.position.set(b.x, b.y, AF.z0 + b.z); const fb = AF.ph === 'fin' ? afAng(-AF.fin.u.x, -AF.fin.u.z) : afAng(p.x - b.x, p.z - b.z); bossModel.rotation.y = fb + (ARENA_FACE_B || 0);
+  player.position.set(p.x, PLAYER_Y + (p.y || 0), AF.z0 + p.z); player.visible = !(p.hurtI > 0 && p.st !== 'hurt' && Math.floor(AF.t * 14) % 2 === 0 && false); sayed.rotation.y = (AF.side && AF.ph !== 'fin' ? afTurn(p, 'fv', p.face, dtRaw) : p.face) + (ARENA_FACE || 0);
+  bossModel.position.set(b.x, b.y, AF.z0 + b.z); if (AF.side && Math.abs(p.x - b.x) > 0.12) b.sg = p.x > b.x ? 1 : -1; const fb = AF.ph === 'fin' ? afAng(-AF.fin.u.x, -AF.fin.u.z) : AF.side ? afTurn(b, 'fv', b.sg * Math.PI / 2, dtRaw) : afAng(p.x - b.x, p.z - b.z); bossModel.rotation.y = fb + (ARENA_FACE_B || 0);
   bossModel.rotation.x = (b.st === 'hurt' ? -0.22 : b.st === 'stagger' ? 0.12 : AF.ph === 'fin' && b.pose === 'fly' ? -1.2 * Math.min(1, AF.t / 0.5) : AF.ph === 'fin' ? -1.45 : 0) * (b.st === 'tele' ? 0 : 1); bossModel.position.y += b.pose === 'down' ? 0.28 : 0;
   sayed.rotation.x = p.st === 'hurt' ? -0.25 : 0; if (p.st === 'down') sayed.rotation.x = -1.35;
   afPoseJ(sayed, p.pose, T, dtRaw, 'sayed'); afPoseJ(bossModel, b.pose, T, dtRaw, 'boga');
@@ -5263,18 +5280,22 @@ function afCam(dt, snap) {
   const p = AF.p, b = AF.b, z0 = AF.z0; let dx = b.x - p.x, dz = b.z - p.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; const ang = afClamp(afAng(dx, dz), -1.05, 1.05);
   AF.camYaw += (ang - AF.camYaw) * Math.min(1, dt * 5); const sy = Math.sin(AF.camYaw), cy = Math.cos(AF.camYaw), ux = sy, uz = -cy, rx = -uz, rz = ux;
   const back = 6.6 + Math.min(1.6, Math.max(0, d - 2.5) * 0.45), mx = p.x + (b.x - p.x) * 0.5, mz = p.z + (b.z - p.z) * 0.5; let cx = (p.x + b.x) / 2 - ux * back + rx * 0.5, cz = (p.z + b.z) / 2 - uz * back + rz * 0.5, cyh = 3.7 + (d > 4 ? 0.4 : 0);
-  let lx = mx, lz = mz, ly = 1.0; if (AF.snapCam) { snap = true; AF.snapCam = 0; }
+  let lx = mx, lz = mz, ly = 1.0, sideFov = 0; if (AF.snapCam) { snap = true; AF.snapCam = 0; }
+  if (AF.side && AF.ph !== 'fin') {                                                         // Tekken-style side camera: both fighters always framed, zooms with their distance
+    const asp = camera.aspect || 1.78, fv = asp < 0.85 ? 75 : 40, th = Math.tan(fv * Math.PI / 360), sep = Math.abs(p.x - b.x), jy = Math.max(p.y || 0, 0); sideFov = fv;
+    const D = afClamp(Math.max((sep + (asp < 0.85 ? 2.2 : 3.0)) / (2 * th * asp), 3.7 / (2 * th)), 4.2, asp < 0.85 ? 5.2 : 15), mxx = (p.x + b.x) / 2; cx = mxx; cz = AF_LC + D; cyh = 1.45 + jy * 0.25; lx = mxx; lz = AF_LC; ly = 1.4 + jy * 0.2;
+  }
   if (AF.ph === 'fin') { const f = AF.fin, t = AF.t, px = -f.u.z, pz = f.u.x; if (t < 1.5) { const k = Math.min(1, t / 1.2); cx = p.x - f.u.x * (3.0 + k) + px * 0.9; cz = p.z - f.u.z * (3.0 + k) + pz * 0.9; cyh = 0.8 + 0.6 * k; lx = b.x; lz = b.z; ly = 1.2 + b.y * 0.8; } else { cx = p.x - f.u.x * 3.6 + px * 0.5; cz = p.z - f.u.z * 3.6 + pz * 0.5; cyh = 1.7; lx = p.x; lz = p.z; ly = 1.2; } }
-  cx = afClamp(cx, -AF_X - 0.9, AF_X + 0.9); cz = afClamp(cz, AF_Z0 - 2.2, 7.2);
+  if (!(AF.side && AF.ph !== 'fin')) { cx = afClamp(cx, -AF_X - 0.9, AF_X + 0.9); cz = afClamp(cz, AF_Z0 - 2.2, 7.2); }
   camTarget.set(cx, cyh, z0 + cz); lookTarget.set(lx, ly, z0 + lz);
-  const fov = camera.aspect < 0.85 ? 60 : 50; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+  const fov = sideFov || (camera.aspect < 0.85 ? 60 : 50); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   const k = snap ? 1 : 1 - Math.exp(-(AF.ph === 'intro' ? 2.2 : AF.ph === 'fin' ? 5 : 8) * dt); camera.position.lerp(camTarget, k);
   if (FX.shake > 0) { const a = FX.shake * 0.25; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; }
   lookCurrent.lerp(lookTarget, k); camera.lookAt(lookCurrent); sun.position.set(player.position.x + SUNOFF.x, SUNOFF.y, z0 + 6); sun.target.position.copy(player.position);
 }
 function afReset() {
   RIVE_HUD && RIVE_HUD.hide();
-  AF.on = false; AF.vic = false; AF.used = false; AF.ph = ''; AF.fin = null; AF.landed = 0; AF.keys.clear(); AF.blkHeld = false; AF.stick.x = AF.stick.y = 0; document.body.classList.remove('af-on');
+  AF.on = false; AF.vic = false; AF.used = false; AF.ph = ''; AF.fin = null; AF.landed = 0; AF.keys.clear(); AF.blkHeld = false; AF.stick.x = AF.stick.y = 0; document.body.classList.remove('af-on', 'af-side');
   if (AF.built) { if (SF.clue) SF.clue.visible = false; afDecals(0); for (const q of AF.projs) q.m.parent && q.m.parent.remove(q.m); AF.projs = []; afNoteHide(); const c = document.getElementById('afCombo'); c && c.classList.remove('show'); }
   sayed.rotation.set(0, 0, 0); bossModel.rotation.set(0, 0, 0); bossModel.rotation.order = 'XYZ'; sayed.rotation.order = 'XYZ'; stars.visible = false;
 }
