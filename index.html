@@ -1160,6 +1160,47 @@
     .btn.play { min-height: 46px !important; font-size: 19px !important; } .btn.ghost { min-height: 38px !important; }
     .screen { padding-top: calc(var(--top) + 6px); padding-bottom: calc(var(--bottom) + 6px); gap: 8px; }
   }
+
+  /* ===== MODERN LANDING: glass sheet over the live street scene (logo, hero, mission row, one big CTA) ===== */
+  #menu::before { background: linear-gradient(180deg, rgba(10,6,4,.8) 0%, rgba(10,6,4,0) 24%, rgba(10,6,4,0) 44%, rgba(10,6,4,.74) 100%); }
+  #menu .m23-deco { display: none; }
+  #menu .topbar { gap: 8px; margin-top: 4px; }
+  #menu .icon-btn { width: 44px; height: 44px; border-radius: 14px; background: rgba(18,11,7,.46); border: 1px solid rgba(255,255,255,.16); box-shadow: none; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  #menu .brand-mark img { width: min(58vw, 236px); }
+  #menu .menu-bottom { width: 100%; max-width: 420px; padding: 14px; gap: 12px; border-radius: 28px; box-sizing: border-box;
+    background: linear-gradient(180deg, rgba(40,26,16,.58), rgba(14,9,6,.8)); border: 1px solid rgba(255,214,140,.2);
+    box-shadow: 0 24px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.1); -webkit-backdrop-filter: blur(20px) saturate(1.25); backdrop-filter: blur(20px) saturate(1.25);
+    animation: lobbyUp .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes lobbyUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+  #menu .car-head { padding: 0; gap: 10px; align-items: center; }
+  #menu .hero-chip { flex: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; }
+  #menu .hero-chip span { font-size: 25px; }
+  #menu .hero-chip small { font-size: 12.5px; color: rgba(255,240,214,.72); }
+  #menu .car-head #charsBtn { display: inline-flex !important; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; text-decoration: none; font-size: 12.5px; color: var(--ink);
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+  #menu .menu-bottom .mission-card { display: flex !important; align-items: center; gap: 12px; padding: 8px; border-radius: 18px; text-align: start;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #menu .mission-card img { width: 64px; height: 48px; border-radius: 12px; border: 0; }
+  #menu .mc-body small { font-size: 10.5px; letter-spacing: .06em; font-weight: 800; color: var(--gold-2); }
+  #menu .mc-body b { font-size: 15px; color: #fff; line-height: 1.25; }
+  #menu .mc-body span { font-size: 12px; opacity: .65; }
+  #menu .mission-card .btn.ghost { padding: 8px 13px; font-size: 12.5px; min-height: 0; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); box-shadow: none; }
+  #menu .btn.play { min-height: 60px; border-radius: 18px; font-size: 22px; box-shadow: 0 12px 32px rgba(240,165,46,.38), 0 0 0 1px rgba(255,236,170,.6) inset, 0 -3px 0 rgba(150,80,10,.35) inset; animation: playGlow 2.8s ease-in-out infinite; }
+  @keyframes playGlow { 0%, 100% { box-shadow: 0 12px 32px rgba(240,165,46,.3), 0 0 0 1px rgba(255,236,170,.6) inset, 0 -3px 0 rgba(150,80,10,.35) inset; } 50% { box-shadow: 0 14px 44px rgba(240,165,46,.6), 0 0 0 1px rgba(255,236,170,.8) inset, 0 -3px 0 rgba(150,80,10,.35) inset; } }
+  @media (prefers-reduced-motion: reduce) { #menu .menu-bottom, #menu .btn.play { animation: none; } }
+  @media (orientation: landscape) {
+    #menu { padding-inline: clamp(16px, 5vw, 96px); }
+    #menu .logo, #menu .menu-bottom { width: min(380px, 44vw); }
+    #menuStage { position: absolute; inset: 0; min-height: 0; z-index: 0; }
+    #menu .topbar, #menu .logo, #menu .menu-bottom { position: relative; z-index: 2; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #menu .menu-bottom { padding: 10px; gap: 8px; border-radius: 22px; } #menu .hero-chip span { font-size: 21px; }
+    #menu .mission-card img, #menu .mc-body span, #menu .hero-chip .tag { display: none; }
+    #menu .btn.play { min-height: 46px; font-size: 19px; }
+    #menu .brand-mark img { width: min(24vw, 150px); } #menu { gap: 4px; }
+  }
+  #menu .hero-chip { background: none; border: 0; box-shadow: none; padding: 0; }
 </style>
 <script>
 /* Embedded copy of characters/cast.js (master copy) so this page works on its own. */
