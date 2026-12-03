@@ -1208,6 +1208,212 @@
   body.rive-on #afHud { visibility: hidden; }
   body.rive-on #afCombo { display: none; }
   @media (orientation: landscape) { #riveHud { width: min(640px, 72vw); top: calc(var(--top) + 46px); } body.rive-on #afNote { top: calc(var(--top) + 176px); } }
+/* DS:BEGIN */
+/* =====================================================================================================================
+   AREES EL GANNAH — DESIGN SYSTEM v1  ("Egyptian Cinematic / Premium Mobile")
+   One central layer: tokens → primitives → components → screens. Loaded LAST, so it owns the look of every screen.
+   Source of truth: ds/ds.css (injected between the DS:BEGIN / DS:END markers by tools/ds-inject.py). Docs: docs/DESIGN_SYSTEM.md
+   ===================================================================================================================== */
+
+/* ---------- 1. TOKENS ---------- */
+:root {
+  /* palette */
+  --ds-navy: #171A24; --ds-navy-2: #1E2230; --ds-navy-3: #282D3E; --ds-navy-0: #0F1118;
+  --ds-gold: #D5A64B; --ds-gold-hi: #E9C97F; --ds-gold-lo: #A8802F;
+  --ds-sand: #E9DCC3; --ds-ivory: #F3EEE5; --ds-teal: #247E78; --ds-teal-hi: #4DB5AB; --ds-terra: #A84C38; --ds-terra-hi: #D2755F; --ds-danger: #B94343;
+  /* text + lines (alpha steps of ivory/gold) */
+  --ds-text: var(--ds-ivory); --ds-text-2: rgba(243,238,229,.68); --ds-text-3: rgba(243,238,229,.44);
+  --ds-line: rgba(243,238,229,.10); --ds-line-gold: rgba(213,166,75,.30); --ds-fill: rgba(243,238,229,.06); --ds-fill-2: rgba(243,238,229,.10);
+  /* surfaces: dark cinematic glass, never a flat grey box */
+  --ds-surface: rgba(23,26,36,.82); --ds-surface-solid: #1A1E2B; --ds-scrim: rgba(15,17,24,.62);
+  --ds-shadow-1: 0 6px 18px rgba(0,0,0,.34); --ds-shadow-2: 0 22px 56px rgba(0,0,0,.52); --ds-glow-gold: 0 0 28px rgba(213,166,75,.28);
+  /* type: Arabic = Noto Sans Arabic (bundled 'AreesAr'), Latin = Inter when present, else the system UI font */
+  --ds-ff: 'AreesAr', 'Inter', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --ds-t-display: 30px; --ds-t-title: 22px; --ds-t-head: 17px; --ds-t-body: 14px; --ds-t-small: 12px; --ds-t-micro: 10.5px;
+  /* space / radius / size / motion */
+  --ds-s1: 4px; --ds-s2: 8px; --ds-s3: 12px; --ds-s4: 16px; --ds-s5: 24px; --ds-s6: 32px;
+  --ds-r-s: 8px; --ds-r-m: 12px; --ds-r-l: 18px; --ds-r-pill: 999px;
+  --ds-hit: 44px; --ds-hit-lg: 54px;
+  --ds-ease: cubic-bezier(.2,.8,.2,1); --ds-fast: .14s; --ds-med: .28s; --ds-slow: .5s;
+  /* Egyptian geometric motif: a quiet interlocking-lozenge lattice (used at 4–6 % on surfaces only) */
+  --ds-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M18 2 34 18 18 34 2 18Z M18 10 26 18 18 26 10 18Z' fill='none' stroke='%23D5A64B' stroke-width='1'/%3E%3C/svg%3E");
+
+  /* ---- legacy variable remap: every older rule that reads these now speaks the new palette ---- */
+  --sand: var(--ds-sand); --gold: var(--ds-gold); --gold-d: var(--ds-gold-lo); --red: var(--ds-danger); --brown: var(--ds-navy); --ink: var(--ds-ivory); --ok: var(--ds-teal);
+  --panel: var(--ds-surface); --glass: var(--ds-surface); --glass-2: var(--ds-fill); --glass-d: var(--ds-surface); --plate: var(--ds-surface-solid);
+  --edge: var(--ds-line-gold); --line: var(--ds-line); --line-2: var(--ds-line-gold);
+  --gold-1: var(--ds-gold-hi); --gold-2: var(--ds-gold); --gold-3: var(--ds-gold-lo); --gold-g: linear-gradient(180deg, var(--ds-gold-hi), var(--ds-gold));
+  --ink-2: var(--ds-text-2); --ink-3: var(--ds-text-3); --teal: var(--ds-teal); --teal-l: var(--ds-teal-hi); --terra: var(--ds-terra);
+  --brand-navy: var(--ds-navy); --brand-navy-2: var(--ds-navy-0); --brand-navy-3: var(--ds-navy-3); --brand-gold: var(--ds-gold); --brand-red: var(--ds-danger); --brand-teal: var(--ds-teal); --brand-sand: var(--ds-sand);
+  --nav1: var(--ds-navy-3); --nav2: var(--ds-navy-0); --o-dark: var(--ds-navy-0); --v2-gold: var(--ds-gold); --v2-ink: var(--ds-ivory); --v2-dim: var(--ds-text-2); --v2-veil: var(--ds-scrim);
+  --ff: var(--ds-ff); --ease: var(--ds-ease); --glow: var(--ds-glow-gold);
+}
+body { background: var(--ds-navy-0); color: var(--ds-text); }
+.ds-num, #scoreVal, .stats span, #winScore, #winTime, #winHearts, #wmCount, #wmPct, #pPct, #caneVal, #mcNum, #miNum, #llNum, .wm-num, .lvl-num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* ---------- 2. PRIMITIVES / COMPONENTS ---------- */
+/* Buttons — primary (gold, flat, one soft light) · secondary (hairline) · icon */
+body .btn.play, body .btn.big { min-height: var(--ds-hit-lg); padding: 0 var(--ds-s5); border: 0; border-radius: var(--ds-r-m); color: var(--ds-navy); font-weight: 800; font-size: var(--ds-t-head); letter-spacing: .01em;
+  background: linear-gradient(180deg, var(--ds-gold-hi) 0%, var(--ds-gold) 100%); box-shadow: 0 10px 26px rgba(213,166,75,.22), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.14);
+  transition: transform var(--ds-fast) var(--ds-ease), filter var(--ds-fast), box-shadow var(--ds-med); animation: none; text-shadow: none; }
+body .btn.play::before, body .btn.play::after { display: none !important; }
+body .btn.play:active { transform: scale(.975); filter: brightness(.94); box-shadow: 0 4px 12px rgba(213,166,75,.2), inset 0 1px 0 rgba(255,255,255,.25); }
+body .btn.play[disabled] { filter: none; background: var(--ds-fill-2); color: var(--ds-text-3); box-shadow: none; }
+body .btn.ghost, body .btn.alt { min-height: var(--ds-hit); border-radius: var(--ds-r-m); color: var(--ds-text); font-weight: 700; font-size: var(--ds-t-body); background: var(--ds-fill); border: 1px solid var(--ds-line); box-shadow: none; text-shadow: none; }
+body .btn.ghost::before, body .btn.ghost::after { display: none !important; }
+body .btn.ghost:active, body .btn.alt:active { transform: scale(.975); background: var(--ds-fill-2); border-color: var(--ds-line-gold); }
+body .icon-btn { width: var(--ds-hit); height: var(--ds-hit); border-radius: var(--ds-r-m); color: var(--ds-text); background: rgba(23,26,36,.62); border: 1px solid var(--ds-line); box-shadow: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: transform var(--ds-fast), border-color var(--ds-fast), background var(--ds-fast); }
+body .icon-btn:active { transform: scale(.92); border-color: var(--ds-line-gold); background: rgba(213,166,75,.14); }
+body .icon-btn svg { width: 22px; height: 22px; }
+/* Badge */
+body .tag { padding: 3px 10px; border-radius: var(--ds-r-pill); font-size: var(--ds-t-micro); font-weight: 800; letter-spacing: .03em; color: var(--ds-teal-hi); background: rgba(36,126,120,.22); border: 1px solid rgba(77,181,171,.28); }
+body .tag.locked { color: var(--ds-text-2); background: var(--ds-fill); border-color: var(--ds-line); } body .tag.villain { color: #F0A4A4; background: rgba(185,67,67,.22); border-color: rgba(185,67,67,.4); }
+/* Surface: one quiet glass sheet with the lattice at 5 %, a hairline highlight and a gold hairline cap — no nested boxes */
+body .panel, body .result-card, body .lvl-feature { background: var(--ds-motif) 0 0 / 36px 36px, linear-gradient(180deg, rgba(30,34,48,.88), rgba(20,23,33,.92)); background-blend-mode: soft-light, normal; border: 1px solid var(--ds-line); border-radius: var(--ds-r-l);
+  box-shadow: var(--ds-shadow-2), inset 0 1px 0 rgba(243,238,229,.07); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+body .panel::before, body .result-card::before { content: ''; position: absolute; top: -1px; left: 14%; right: 14%; height: 1px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--ds-gold) 50%, transparent); opacity: .9; }
+/* Progress / health bars — thin, flat, one fill colour each */
+.ds-bar, .pbar, .wm-prog { height: 6px; border-radius: 4px; background: rgba(243,238,229,.12); overflow: hidden; border: 0; }
+.pbar i, #wmBar, #lvlBar, #bootBar { background: var(--ds-gold); box-shadow: none; }
+/* Section heading */
+body .scr-head { border-bottom: 1px solid var(--ds-line); }
+body .scr-head::after { width: 56px; height: 2px; background: var(--ds-gold); }
+body .scr-head h2, body .result-card h2 { color: var(--ds-ivory); font-weight: 800; letter-spacing: 0; text-shadow: none; }
+body .result-card h2 { font-size: var(--ds-t-display); color: var(--ds-gold-hi); }
+body .set-title { color: var(--ds-gold); letter-spacing: .12em; font-size: var(--ds-t-micro); }
+body .set-title::before { background: var(--ds-gold); }
+body .big-name { color: var(--ds-ivory); font-weight: 800; }
+body .sub-name { color: var(--ds-gold); opacity: .9; letter-spacing: .16em; }
+body .desc { color: var(--ds-text-2); }
+/* Cards (character / ride / mission) */
+body .card-btn { width: 66px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-m); background: var(--ds-navy-2); transition: transform var(--ds-med) var(--ds-ease), border-color var(--ds-fast), box-shadow var(--ds-med); }
+body .card-btn img { background: radial-gradient(circle at 50% 30%, #3b4258, var(--ds-navy-2)); }
+body .card-btn span { color: var(--ds-text-2); font-weight: 700; }
+body .card-btn.active { border-color: var(--ds-gold); transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,.45), 0 0 0 1px var(--ds-gold) inset; }
+body .card-btn.active span { color: var(--ds-gold-hi); }
+body .card-btn.chosen::before { background: var(--ds-teal); }
+body .goal-chips span { background: var(--ds-fill); border-radius: var(--ds-r-s); }
+/* Segmented control + range sliders */
+body .seg { background: rgba(0,0,0,.28); border: 1px solid var(--ds-line); border-radius: var(--ds-r-m); }
+body .seg-btn.on, body .set-row > .seg-btn.on { background: var(--ds-gold); color: var(--ds-navy); box-shadow: none; }
+body .set-row > .seg-btn, body .seg-btn { color: var(--ds-text); }
+body .set-row { border-bottom: 1px solid var(--ds-line); }
+body .set-row input[type=range]::-webkit-slider-thumb { background: var(--ds-gold); border: 3px solid var(--ds-navy); box-shadow: 0 0 0 1px var(--ds-gold); }
+body .set-row input[type=range]::-moz-range-thumb { background: var(--ds-gold); border: 3px solid var(--ds-navy); }
+body .set-row input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--ds-gold) var(--fill, 50%), rgba(243,238,229,.14) var(--fill, 50%)); }
+/* Screens: scrim, not a coloured wash */
+body .screen.solid::before { background: var(--ds-scrim); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body .screen.result { background: var(--ds-scrim); }
+body .stats div { background: var(--ds-fill); border: 0; border-radius: var(--ds-r-m); color: var(--ds-ivory); }
+body .stats small { color: var(--ds-text-2); font-weight: 600; letter-spacing: .02em; }
+
+/* ---------- 3. SCREENS ---------- */
+/* 3.0 shared: quiet radio chip, nav arrows */
+body #radioPrompt { background: rgba(23,26,36,.78); color: var(--ds-text); border: 1px solid var(--ds-line-gold); box-shadow: var(--ds-shadow-1); font-weight: 700; font-size: var(--ds-t-small); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+body .nav-arrow { width: var(--ds-hit-lg); height: var(--ds-hit-lg); border-radius: 50%; color: var(--ds-ivory); font-size: 26px; background: rgba(23,26,36,.6); border: 1px solid var(--ds-line); box-shadow: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: transform var(--ds-fast), border-color var(--ds-fast); }
+body .nav-arrow:active { transform: scale(.92); border-color: var(--ds-line-gold); }
+body .screen.lobby::before { background: linear-gradient(180deg, rgba(15,17,24,.78) 0%, rgba(15,17,24,.28) 30%, rgba(15,17,24,.5) 100%); }
+
+/* 3.1 Main menu — one sheet: hero · mission · play. Rows are text, not boxes. */
+body #menu::before { background: linear-gradient(180deg, rgba(15,17,24,.82) 0%, rgba(15,17,24,0) 26%, rgba(15,17,24,0) 46%, rgba(15,17,24,.78) 100%); }
+body #menu .menu-bottom { background: var(--ds-motif) 0 0 / 36px 36px, linear-gradient(180deg, rgba(30,34,48,.82), rgba(18,21,30,.9)); background-blend-mode: soft-light, normal; border: 1px solid var(--ds-line); border-radius: var(--ds-r-l); box-shadow: var(--ds-shadow-2), inset 0 1px 0 rgba(243,238,229,.07); gap: var(--ds-s3); position: relative; }
+body #menu .menu-bottom::before { content: ''; position: absolute; top: -1px; left: 16%; right: 16%; height: 1px; background: linear-gradient(90deg, transparent, var(--ds-gold), transparent); }
+body #menu .hero-chip span { color: var(--ds-ivory); font-weight: 800; }
+body #menu .hero-chip small { color: var(--ds-gold); letter-spacing: .08em; font-weight: 700; }
+body #menu .car-head #charsBtn, body #menu .mission-card .btn.ghost { background: var(--ds-fill); border: 1px solid var(--ds-line); color: var(--ds-text); font-weight: 700; border-radius: var(--ds-r-pill); }
+body #menu .menu-bottom .mission-card { background: transparent; border: 0; border-top: 1px solid var(--ds-line); border-radius: 0; padding: var(--ds-s3) 0 0; }
+body #menu .mission-card img { border-radius: var(--ds-r-s); box-shadow: 0 0 0 1px var(--ds-line); }
+body #menu .mc-body small { color: var(--ds-gold); letter-spacing: .1em; }
+body #menu .mc-body b { color: var(--ds-ivory); font-weight: 800; }
+body #menu .btn.play { min-height: var(--ds-hit-lg); border-radius: var(--ds-r-m); font-size: var(--ds-t-head); animation: none; }
+body #menu .icon-btn { background: rgba(23,26,36,.55); border: 1px solid var(--ds-line); }
+
+/* 3.2 Character / ride selection (landscape: stage left, a docked sheet right; portrait: sheet at the bottom) */
+@media (orientation: landscape) {
+  body #chars, body #transport { padding: 0; gap: 0; }
+  body #chars .scr-head, body #transport .scr-head { position: absolute; z-index: 3; top: var(--top); left: 12px; right: 12px; border: 0; padding: 0; }
+  body #chars .scr-head::after, body #transport .scr-head::after { display: none; }
+  body #chars .scr-head h2, body #transport .scr-head h2 { text-align: start; font-size: var(--ds-t-head); color: var(--ds-text-2); font-weight: 700; letter-spacing: .04em; }
+  body #chars .preview-zone, body #transport .preview-zone { position: absolute; z-index: 2; left: 8px; right: calc(min(400px, 46vw) + 20px); top: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  body #chars .preview-zone .nav-arrow, body #transport .preview-zone .nav-arrow { pointer-events: auto; position: static; }
+  body #chars .panel, body #transport .panel { position: absolute; z-index: 3; right: 12px; top: calc(var(--top) + 52px); bottom: calc(var(--bottom) + 2px); width: min(400px, 46vw); max-width: none; margin: 0; display: flex; flex-direction: column; justify-content: space-between; gap: var(--ds-s2); padding: var(--ds-s4); box-sizing: border-box; overflow: hidden; }
+  body #chars .panel .desc, body #transport .panel .desc { font-size: var(--ds-t-small); line-height: 1.55; min-height: 0; max-height: 4.7em; overflow: hidden; margin: 2px 0 0; }
+  body #chars .big-name, body #transport .big-name { font-size: 26px; }
+  body #chars .card-btn, body #transport .card-btn { width: 58px; }
+}
+/* 3.3 Mission select = the Cairo world map: map is the stage; header + sheet are quiet glass */
+body #wmHead { background: linear-gradient(180deg, rgba(15,17,24,.86), rgba(15,17,24,.0)); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-bottom: var(--ds-s4); }
+body .wm-ttl h2 { color: var(--ds-ivory); font-weight: 800; }
+body .wm-count b { color: var(--ds-gold-hi); }
+body .wm-prog { border: 0; background: rgba(243,238,229,.14); height: 5px; } body #wmBar { background: var(--ds-gold); }
+body #wmSheet { background: var(--ds-motif) 0 0 / 36px 36px, linear-gradient(180deg, rgba(30,34,48,.9), rgba(18,21,30,.95)); background-blend-mode: soft-light, normal; border: 1px solid var(--ds-line); border-radius: var(--ds-r-l); box-shadow: var(--ds-shadow-2); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+body .wm-kick { color: var(--ds-gold); letter-spacing: .08em; } body .wm-name { color: var(--ds-ivory); font-weight: 800; } body .wm-desc { color: var(--ds-text-2); }
+body .wm-tag, body .wm-sheet .tag { background: rgba(213,166,75,.14) !important; color: var(--ds-gold-hi) !important; border: 1px solid var(--ds-line-gold); }
+body .wm-tag.done { background: var(--ds-gold) !important; color: var(--ds-navy) !important; } body .wm-tag.cur { background: var(--ds-terra) !important; color: var(--ds-ivory) !important; border-color: transparent; }
+body .wm-sheet .btn.ghost, body .mission-card .btn.ghost { background: var(--ds-fill); color: var(--ds-text); }
+body .wm-x { background: var(--ds-fill); border: 1px solid var(--ds-line); color: var(--ds-text); }
+.wm-art { filter: saturate(.72) contrast(1.02) brightness(.8) sepia(.12); }
+@media (orientation: landscape) and (max-height: 520px) {
+  body #wmSheet { left: auto; right: 12px; width: min(380px, 44vw); inset-block-end: calc(var(--bottom) + 2px); max-height: calc(100% - var(--top) - 70px); overflow: auto; }
+  body #wmHead { right: 12px; left: 12px; }
+}
+
+/* 3.4 Gameplay HUD — chips are small dark glass, numbers are tabular, nothing has a heavy border */
+body #pauseBtn, body #radioBtn, body .hud-btn { background: rgba(23,26,36,.6); border: 1px solid var(--ds-line); color: var(--ds-text); box-shadow: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body #score { color: var(--ds-gold-hi); font-weight: 800; background: rgba(23,26,36,.6); border: 1px solid var(--ds-line-gold); border-radius: var(--ds-r-pill); box-shadow: none; text-shadow: none; letter-spacing: .02em; }
+body #hits { background: rgba(23,26,36,.6); border: 1px solid var(--ds-line); border-radius: var(--ds-r-pill); }
+body #caneChip { background: rgba(23,26,36,.62); border: 1px solid var(--ds-line); color: var(--ds-ivory); border-radius: var(--ds-r-pill); font-weight: 800; }
+body #progress { background: rgba(23,26,36,.55); border: 1px solid var(--ds-line); border-radius: var(--ds-r-m); }
+body #progress i, body #progress .fill { background: var(--ds-gold); }
+body #speaker { background: rgba(23,26,36,.78); border: 1px solid var(--ds-line); border-radius: var(--ds-r-m); box-shadow: var(--ds-shadow-1); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ds-ivory); }
+body #speaker b, body #speaker .who { background: var(--ds-gold); color: var(--ds-navy); border-radius: var(--ds-r-pill); }
+
+/* 3.5 Boss-fight HUD — two flat plates with angled ends (fighting-game read), colour = identity */
+#afHud .afb b { font: 800 12px var(--ds-ff); letter-spacing: .06em; color: var(--ds-ivory); text-shadow: 0 1px 2px rgba(0,0,0,.8); margin-bottom: 4px; }
+#afHud .afb.me b::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; transform: rotate(45deg); background: var(--ds-teal-hi); }
+#afHud .afb.bo b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; transform: rotate(45deg); background: var(--ds-terra-hi); }
+#afHud .bar { height: 12px; border: 0; border-radius: 0; background: rgba(15,17,24,.72); box-shadow: 0 0 0 1px rgba(243,238,229,.28), 0 4px 10px rgba(0,0,0,.4); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#afHud .bo .bar { clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); }
+#afHud .bar i { background: linear-gradient(180deg, var(--ds-teal-hi), var(--ds-teal)); }
+#afHud .bo .bar i { background: linear-gradient(180deg, var(--ds-terra-hi), var(--ds-danger)); }
+#afPoise { background: var(--ds-sand); height: 2px; }
+#afHud #afRound { font: 800 11px var(--ds-ff); letter-spacing: .08em; color: var(--ds-gold-hi); background: rgba(15,17,24,.72); border: 1px solid var(--ds-line-gold); border-radius: var(--ds-r-pill); padding: 2px 12px; }
+#afCombo { font: 900 22px var(--ds-ff); color: var(--ds-gold-hi); }
+#afNote { background: rgba(23,26,36,.86); border: 1px solid var(--ds-line-gold); color: var(--ds-gold-hi); border-radius: var(--ds-r-m); font-family: var(--ds-ff); }
+#afPad .ring { background: rgba(23,26,36,.5); border: 1px solid var(--ds-line-gold); }
+#afPad .knob { background: radial-gradient(circle at 40% 30%, var(--ds-gold-hi), var(--ds-gold-lo)); border: 2px solid var(--ds-ivory); }
+#afBtns .afb2 { border: 1px solid var(--ds-line-gold); background: rgba(23,26,36,.62); color: var(--ds-ivory); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+#afBtns .afb2 small { color: var(--ds-gold-hi); font-family: var(--ds-ff); }
+#afBtns .afb2.punch { background: radial-gradient(circle at 50% 28%, var(--ds-gold-hi), var(--ds-gold-lo)); color: var(--ds-navy); border-color: transparent; }
+#afBtns .afb2.punch small { color: var(--ds-navy); }
+#afBtns .afb2.dodge { background: rgba(36,126,120,.55); } #afBtns .afb2.jump { background: rgba(36,126,120,.38); }
+
+/* 3.6 Pause / Settings / Result — compact in landscape so every button stays on screen */
+body #pause .result-card .btns, body #win .result-card .btns, body #lose .result-card .btns { gap: var(--ds-s2); }
+body #pause #radioPrompt { display: none; }
+body .result-card { max-height: calc(100% - var(--top) - var(--bottom) - 8px); overflow: auto; scrollbar-width: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body .result-card { padding: var(--ds-s3) var(--ds-s4); width: min(440px, 62vw); }
+  body .result-card h2 { font-size: 22px; margin: 0 0 var(--ds-s2); }
+  body #win .stats div, body #lose .stats div { padding: 6px 4px; } body #win .stats small, body #lose .stats small { font-size: 10px; }
+  body .result-card .btns .btn { min-height: 40px; font-size: 14px; }
+  body #win .result-card .btns, body #lose .result-card .btns { display: grid; grid-template-columns: 1fr 1fr; } body #win .result-card .btns .btn.play, body #lose .result-card .btns .btn.play { grid-column: 1 / -1; }
+}
+
+/* 3.7 Loading + splash */
+body #lvlLoad, body #bootLoad { background: var(--ds-navy-0); }
+body #bootBar, body #lvlBar { height: 3px; border-radius: 2px; background: var(--ds-gold); box-shadow: 0 0 10px rgba(213,166,75,.5); }
+body:has(#pause.show) #radioPrompt, body:has(#win.show) #radioPrompt, body:has(#lose.show) #radioPrompt { display: none !important; }
+body #winStory:has(#wsOut:empty), body #winGoals:empty { display: none; }
+body #win .stars { margin: 0 0 4px; } body #win .stars i { filter: drop-shadow(0 0 6px rgba(213,166,75,.5)); }
+body .win-story, body .res-goals { background: var(--ds-fill); border: 0; border-radius: var(--ds-r-m); color: var(--ds-text-2); }
+@media (orientation: landscape) and (max-height: 520px) {
+  body #win .result-card .btns, body #lose .result-card .btns { display: flex; flex-direction: column; }
+  body #win .stars i, body #win .stars { transform: scale(.8); transform-origin: center top; margin-bottom: -6px; }
+  body #win .stats, body #lose .stats { margin: var(--ds-s2) 0; }
+}
+
+/* DS:END */
 </style>
 <script>
 /* Embedded copy of characters/cast.js (master copy) so this page works on its own. */
@@ -6015,9 +6221,19 @@ function charThumb(id) {
 }
 // Vehicles for the transport preview (procedural, built on demand)
 const rideModels = {};
+// ---- Official vehicle assets (toktok.glb → tuk-tuk, Car.glb → vintage car): decimated to 14k tris + baked 1024 webp texture (~0.85 MB each). Rollback: ?veh=off (procedural models) ----
+const VGLB = { src: {}, ok: {}, off: /[?&]veh=off\b/.test(location.search), cfg: { tuktuk: { url: 'assets/models/vehicles/tuktuk.opt.glb', len: 2.1 }, vintage: { url: 'assets/models/vehicles/car.opt.glb', len: 3.2 } } };
+VGLB.load = async () => { if (VGLB.off) return;
+  try { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    for (const [id, c] of Object.entries(VGLB.cfg)) { const gl = await new GLTFLoader().loadAsync(c.url), sc = gl.scene; sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+      const b = new THREE.Box3().setFromObject(sc), k = c.len / (b.max.z - b.min.z); c.k = k; c.ox = -(b.max.x + b.min.x) / 2 * k; c.oy = -b.min.y * k; c.oz = -(b.max.z + b.min.z) / 2 * k; VGLB.src[id] = sc; VGLB.ok[id] = 1;
+      for (const key of Object.keys(rideModels)) if (key === id || key.startsWith(id + ':')) delete rideModels[key]; delete THUMB['r_' + id]; }
+  } catch (e) { console.warn('vehicle glb', e); } };
+setTimeout(VGLB.load, 0);
 function rideModel(id, vr) {
   const ck = vr ? id + ':' + vr : id, drv = vr === 'drive';        // M36: 'drive' = gameplay variant (rider's cabin half left open so the driver's body stays visible)
   if (rideModels[ck]) return rideModels[ck];
+  if (VGLB.ok[id]) { const c = VGLB.cfg[id], g = new THREE.Group(), m = VGLB.src[id].clone(true); g.name = 'Ride_' + id; m.scale.setScalar(c.k); m.position.set(c.ox, c.oy, c.oz + (c.zoff || 0)); g.add(m); g.visible = false; scene.add(g); return (rideModels[ck] = g); }
   const { part, lathe } = ITEMS, P = [], G = [], Lt = [], Y = new THREE.Vector3(0, 1, 0), rb = (list, w, h, d, c0, x, y, z, r = 0.06, o = {}) => part(list, gmRBox(w, h, d, r), c0, { x, y, z, ...o });
   const tube = (list, a, b, r, c0) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length();
     const g = new THREE.CylinderGeometry(r, r, len, 7); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return part(list, g, c0); };
@@ -7724,7 +7940,7 @@ GM.modes[4] = () => {
 // Throttle is automatic; the player steers (hold ◀ ▶ / arrows / A D), brakes (hold) and boosts (cooldown). Cargo, durability and traffic are all simulated.
 const VEH = {
   bicycle: { name: 'bicycle', vmax: 9.4, acc: 5.2, brk: 13, lat: 6.4, grip: 12, hw: 0.40, hl: 0.9, bumpOK: 4.2, dmg: 1.45, K: 0.8, seat: [0, 0.62, -0.02], boost: 1.28, scale: 1 },
-  tuktuk:  { name: 'tuktuk',  vmax: 11.6, acc: 4.4, brk: 11, lat: 5.0, grip: 8.5, hw: 0.72, hl: 1.15, bumpOK: 4.8, dmg: 1.0, K: 0.7, seat: [0, 0.8, -0.52], boost: 1.25, scale: 1 },
+  tuktuk:  { name: 'tuktuk',  vmax: 11.6, acc: 4.4, brk: 11, lat: 5.0, grip: 8.5, hw: 0.72, hl: 1.15, bumpOK: 4.8, dmg: 1.0, K: 0.7, seat: [0, 0.52, 0.12], boost: 1.25, scale: 1 },
   vintage: { name: 'vintage', vmax: 13.2, acc: 3.6, brk: 9, lat: 4.7, grip: 6.2, hw: 0.88, hl: 1.7, bumpOK: 5.8, dmg: 0.72, K: 0, seat: [0, 0, 0], boost: 1.2, scale: 1 },
 };
 // ---- M35: M01-grade vehicles, props and bystanders — same kit as the collectibles (ITEMS vertex-painted merged meshes + wear shader + warm env reflections) ----
@@ -8125,7 +8341,7 @@ GM.modes[11] = () => {
     while (z > -LEN + 24) {
       if (nearStop(z)) { z -= 8; continue; }
       const r = R(), lane = LANES[Math.floor(R() * 3)] + (R() - 0.5) * 0.4, spd = 5 + R() * 3;
-      if (r < 0.2) { const c = gmCarMesh(3.4, [0x1a1a1a, 0xf2efe6, 0xe8b83a, 0x2f6fb0, 0xc8402e][Math.floor(R() * 5)]); add(c, lane, z, { hw: 0.85, hl: 1.7, vz: -spd, k: 'car', honk: 1 }); }
+      if (r < 0.2) { if (VGLB.ok.vintage && R() < 0.5) { const t = rideModel('vintage').clone(); t.rotation.y = Math.PI; const o = add(new THREE.Group(), lane, z, { hw: 0.95, hl: 1.55, vz: -spd, k: 'car', honk: 1 }); o.g.add(t); } else { const c = gmCarMesh(3.4, [0x1a1a1a, 0xf2efe6, 0xe8b83a, 0x2f6fb0, 0xc8402e][Math.floor(R() * 5)]); add(c, lane, z, { hw: 0.85, hl: 1.7, vz: -spd, k: 'car', honk: 1 }); } }
       else if (r < 0.32) add(gmBump(), 0, z, { k: 'bump', hw: 3.2, hl: 0.55 });
       else if (r < 0.46) { const t = rideModel('tuktuk').clone(); t.rotation.y = Math.PI; const o = add(new THREE.Group(), lane, z, { hw: 0.78, hl: 1.4, vz: -(4.5 + R() * 2), k: 'tuk', honk: 1, zz: { a: 0.9 + R() * 0.7, f: 1.3 + R(), x0: lane, ph: R() * 6 } }); o.g.add(t); }
       else if (r < 0.56) { const sc = GMSKIN.street.low(); sc.rotation.y = Math.PI; const o = add(new THREE.Group(), lane, z, { hw: 0.55, hl: 1.0, vz: -(8 + R() * 2), k: 'moto', honk: 1, zz: { a: 0.7, f: 2.2 + R(), x0: lane, ph: R() * 6 } }); o.g.add(sc); const rd = gmFigure(0x3a2c40, 0xd9a77a, 0.7); rd.position.set(0, 0.42, -0.2); o.g.add(rd); }
